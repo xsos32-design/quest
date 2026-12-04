@@ -73,7 +73,8 @@ tr.me td:first-child{box-shadow:inset 3px 0 #e1b400}
 .empty{text-align:center;color:var(--sub);padding:18px}
 details summary{cursor:pointer;font-size:13px;color:var(--sub);padding:4px 0}
 .todo li{margin:3px 0}
-.th{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.th a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:#fff;overflow:hidden;text-decoration:none;color:var(--sub);font-size:10px}.th img{width:100%;height:100%;object-fit:contain}.th a.more{font-size:12px;font-weight:700;color:var(--ink)}
+.th{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.th button{display:flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border-radius:8px;border:1px solid var(--line);background:#fff;overflow:hidden;cursor:pointer;color:var(--sub);font-size:10px}.th img{width:100%;height:100%;object-fit:contain}.th .more{font-size:12px;font-weight:700;color:var(--ink)}.th .xh{display:none}
+#lb{position:fixed;inset:0;z-index:50;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left))}#lb img{max-width:100%;max-height:72vh;object-fit:contain;background:#fff;border-radius:12px}#lb p{color:#fff;margin:0;font-weight:700;text-align:center}#lb span{color:#fff9;font-size:12px}
 .foot{text-align:center;font-size:11px;color:var(--sub);margin:14px 0}
 .foot a{color:inherit}
 </style>
@@ -91,7 +92,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--sub);padding:4px 0}
 </main>
 <nav class="dock" aria-label="頁面"><div id="dock"></div></nav>
 
-<script src="wiki-map.js?v=1"></script>
+<script src="wiki-map.js?v=2"></script>
 <script>
 /* 資料直接讀原站（script 不受跨網域限制）；原站讀不到時改用 data/ 備份 */
 (function(){
@@ -99,7 +100,7 @@ var SRC='https://october-competition-1021.proudvine2.chatgpt.site/';
 var FILES=['data.js','rewards-data.js','sales-data.js','sales-targets.js','king-data.js','dewars-data.js'];
 var t=Math.floor(Date.now()/6e5);
 function load(base,i,done,fail){if(i>=FILES.length)return done();var s=document.createElement('script');s.src=base+FILES[i]+(base===SRC?'?t='+t:'');s.onload=function(){load(base,i+1,done,fail)};s.onerror=fail;document.body.appendChild(s)}
-function app(live){window.SYNC={live:live,source:SRC};var s=document.createElement('script');s.src='app.js?v=4';document.body.appendChild(s)}
+function app(live){window.SYNC={live:live,source:SRC};var s=document.createElement('script');s.src='app.js?v=5';document.body.appendChild(s)}
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
 </script>

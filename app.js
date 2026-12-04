@@ -50,8 +50,9 @@ const WIKI_URL='https://xsos32-design.github.io/chocolatewiki/';
 function thumbs(c,limit){
   const W=window.WIKI||{};const hits=(c.products||[]).map(x=>W[String(x.code).slice(0,12)]).filter(Boolean);
   if(!hits.length)return '';
-  const show=limit?hits.slice(0,limit):hits,more=hits.length-show.length;
-  return `<span class="th">${show.map(w=>`<a href="${WIKI_URL}#c${w[0]}" target="_blank" rel="noopener" title="${esc(w[1]+' '+w[2])}">${w[3]?`<img src="thumb/${w[0].slice(0,12)}.webp" alt="${esc(w[2])}" loading="lazy">`:`<b>${esc(w[1])}</b>`}</a>`).join('')}${more>0?`<a class="more" href="${WIKI_URL}#c${hits[show.length][0]}" target="_blank" rel="noopener">+${more}</a>`:''}</span>`;
+  const one=(w,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(w[4]||(w[3]?'thumb/'+w[0].slice(0,12)+'.webp':''))}" data-cap="${esc(w[1]+'　'+w[2])}" aria-label="${esc(w[2])}">${w[3]?`<img src="thumb/${w[0].slice(0,12)}.webp" alt="" loading="lazy">`:`<b>${esc(w[1])}</b>`}</button>`;
+  const n=limit||hits.length,more=hits.length-n;
+  return `<span class="th">${hits.map((w,i)=>one(w,i>=n)).join('')}${more>0?`<button type="button" class="more" data-expand>+${more}</button>`:''}</span>`;
 }
 
 /* ================= 我的戰報 ================= */
@@ -183,8 +184,15 @@ function render(){
   const sel=$('#promoSel');if(sel)sel.onchange=()=>{promoCol=Number(sel.value);store.set('pc',promoCol);render()};
   const mine=document.querySelector('tr.me');if(mine&&tab!=='me'&&render.scroll){mine.scrollIntoView({block:'center'});render.scroll=false}
 }
+function lightbox(src,cap){
+  if(!src)return;let lb=document.getElementById('lb');
+  if(!lb){lb=document.createElement('div');lb.id='lb';lb.innerHTML='<img alt=""><p></p><span>點任意處關閉</span>';lb.onclick=()=>lb.hidden=true;document.body.appendChild(lb)}
+  lb.querySelector('img').src=src;lb.querySelector('p').textContent=cap||'';lb.hidden=false;
+}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if('big' in d){lightbox(d.big,d.cap);return}
+  if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
   if(d.tab){tab=d.tab;store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
   if(d.grp){groupPref.v=d.grp;store.set('grp',d.grp)}
   else if(d.pk){promoKind=d.pk;store.set('pk',d.pk)}
