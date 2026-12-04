@@ -44,6 +44,16 @@ function rankTable(rows,cols){ // rows:[{name,group,v,...}] 已排序
   return `<table><thead><tr><th class="rk">#</th><th>姓名</th>${cols.map(c=>`<th class="r">${c.h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.name===me?'me':''}"><td class="rk ${i<3?'top':''}">${i+1}</td><td><span class="nm">${esc(r.name)}</span>${r.extra||''}${groupPref.v==='all'?`<span class="sm">${GN[r.group]}</span>`:''}</td>${cols.map(c=>`<td class="r">${c.f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
+
+/* ---------- 巧克力圖鑑連結（wiki-map.js：品號前12碼 → 圖鑑） ---------- */
+const WIKI_URL='https://xsos32-design.github.io/chocolatewiki/';
+function thumbs(c,limit){
+  const W=window.WIKI||{};const hits=(c.products||[]).map(x=>W[String(x.code).slice(0,12)]).filter(Boolean);
+  if(!hits.length)return '';
+  const show=limit?hits.slice(0,limit):hits,more=hits.length-show.length;
+  return `<span class="th">${show.map(w=>`<a href="${WIKI_URL}#c${w[0]}" target="_blank" rel="noopener" title="${esc(w[1]+' '+w[2])}">${w[3]?`<img src="thumb/${w[0].slice(0,12)}.webp" alt="${esc(w[2])}" loading="lazy">`:`<b>${esc(w[1])}</b>`}</a>`).join('')}${more>0?`<a class="more" href="${WIKI_URL}#c${hits[show.length][0]}" target="_blank" rel="noopener">+${more}</a>`:''}</span>`;
+}
+
 /* ================= 我的戰報 ================= */
 function viewMe(){
   if(!me)return `<div class="card"><p class="empty">先在上方選你的名字，<br>這頁會把五個戰報整理成你一個人的待辦。</p></div>`;
@@ -66,7 +76,7 @@ function viewMe(){
     const rows=rp.items.map(it=>{const c=campaigns[it.activity],v=Math.floor(it.qty/c.threshold);return {c,qty:it.qty,v,gap:c.threshold-it.qty%c.threshold}});
     const tv=rows.reduce((s,r)=>s+r.v,0);
     const near=[...rows].sort((a,b)=>a.gap-b.gap);
-    out.push(`<div class="card"><h2>Push money<small>已得 ${tv} 張百元券（NT$ ${fmt(tv*100)}）</small></h2>${near.map(r=>`<div class="row"><div class="l"><b>${esc(r.c.name)}</b><span class="sm">${r.qty} PCS · 每 ${r.c.threshold} 得 1 張 · 已得 ${r.v} 張</span></div><span class="tag ${r.gap<=2?'ok':'no'}">再 ${r.gap} 得下一張</span></div>`).join('')}</div>`);
+    out.push(`<div class="card"><h2>Push money<small>已得 ${tv} 張百元券（NT$ ${fmt(tv*100)}）</small></h2>${near.map(r=>`<div class="row"><div class="l"><b>${esc(r.c.name)}</b><span class="sm">${r.qty} PCS · 每 ${r.c.threshold} 得 1 張 · 已得 ${r.v} 張</span>${thumbs(r.c,4)}</div><span class="tag ${r.gap<=2?'ok':'no'}">再 ${r.gap} 得下一張</span></div>`).join('')}</div>`);
   }
   // 經營王
   const kp=kingData.people.find(x=>x.name===me);
@@ -116,13 +126,13 @@ function viewPush(){
   }else{
     const i=Number(pushIdx),c=campaigns[i];
     rows=people.map(p=>{const it=p.items[i];return {name:p.name,group:byName[p.name]?byName[p.name].group:0,qty:it.qty,v:vouch(it),gap:c.threshold-it.qty%c.threshold}});
-    head=`<h2>${esc(c.name)}<small>每 ${c.threshold} PCS 得 1 張</small></h2><details><summary>納入品號（${c.products.length}）</summary>${c.products.map(x=>`<div class="sm">${x.code} ${esc(x.name)}${x.sold?'':'（尚無銷售）'}</div>`).join('')}</details>`;
+    head=`<h2>${esc(c.name)}<small>每 ${c.threshold} PCS 得 1 張</small></h2>${thumbs(c)}<details><summary>納入品號（${c.products.length}）</summary>${c.products.map(x=>`<div class="sm">${x.code} ${esc(x.name)}${x.sold?'':'（尚無銷售）'}</div>`).join('')}</details>`;
     cols=[{h:'PCS',f:r=>fmt(r.qty)},{h:'券',f:r=>`<b>${r.v}</b>`},{h:'下一張',f:r=>`差 ${r.gap}`}];
   }
   const all=rows;rows=rows.filter(r=>inGroup(r.group)).sort((a,b)=>b.v-a.v||b.qty-a.qty);
   const tv=all.reduce((s,r)=>s+r.v,0),tq=all.reduce((s,r)=>s+r.qty,0);
   return `<div class="seg">${[['all','全部'],...campaigns.map((c,i)=>[String(i),c.short])].map(([v,l])=>`<button data-pi="${v}" aria-pressed="${pushIdx===v}">${esc(l)}</button>`).join('')}</div>
-  <div class="card">${head}${kpis([{l:'兩組 PCS',v:fmt(tq)},{l:'百元券合計',v:fmt(tv)+' 張'},{l:'折合',v:'NT$ '+fmt(tv*100)}])}<p class="note">活動期間 11/1–11/30；每達門檻得 7-ELEVEN 100 元禮券，無上限。網站為試算，實際依公司公告。</p></div>
+  <div class="card">${head}${kpis([{l:'兩組 PCS',v:fmt(tq)},{l:'百元券合計',v:fmt(tv)+' 張'},{l:'折合',v:'NT$ '+fmt(tv*100)}])}<p class="note">活動期間 ${M}/1–${M}/${monthDays}；每達門檻得 7-ELEVEN 100 元禮券，無上限。網站為試算，實際依公司公告。</p></div>
   <div class="card">${groupBtns()}${rankTable(rows,cols)}</div>`;
 }
 
