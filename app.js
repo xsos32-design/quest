@@ -55,10 +55,75 @@ function thumbs(c,limit){
   return `<span class="th">${hits.map((w,i)=>one(w,i>=n)).join('')}${more>0?`<button type="button" class="more" data-expand>+${more}</button>`:''}</span>`;
 }
 
+
+/* ================= 理想業績（非菸，依點名班表符號權值） ================= */
+const W15={'L1':15,'L2':15,'1上':1,'1下':1,'2':1,'外2':1,'3':6,'$':6,'5':6,'7':6,'8':6,'6':4,'44':8,'45上':3,'45下':3};
+const ALIAS={'陳怡（人予）':'陳怡伃'};
+const SC=window.SCHED&&SCHED.R1&&SCHED.MONTH===M&&SCHED.YEAR===Y?SCHED:null;
+function schedOf(name){
+  if(!SC)return null;const nm=ALIAS[name]||name;
+  for(const [g,R] of [[1,SC.R1],[2,SC.R2]]){const row=R.find(r=>r[1]===nm);if(!row)continue;
+    return row[2].split(',').slice(0,monthDays).map((raw,i)=>{
+      let b=(raw||'').trim(),mark='';
+      let m=b.match(/^進階/);if(m){mark='進階';b=b.slice(2)}
+      m=b.match(/^(課|月會|視訊|基礎)/);if(m){mark+=m[1];b=b.slice(m[1].length)}
+      m=b.match(/(課|月會|視訊|基礎)$/);if(m){mark+=m[1];b=b.slice(0,-m[1].length)}
+      if(/^[1-8]$/.test(b))b=(g===1?'B':'T')+b;
+      if(/^L9/.test(b))b='L9';
+      const rf=((SC.RUNFIX[M]||{})[g]||{})[i+1];let run='';
+      if(rf&&rf[b]){run=rf[b];b=b.replace(/\d$/,run.replace('跑',''))}
+      const key=b.replace(/^外[BT]/,'外').replace(/^[BT]/,'');
+      const w=(W15[key==='外'?'外2':key]||0)/15;
+      return {d:i+1,raw:(raw||'').trim(),code:b,w,mark,run};
+    });
+  }
+  return null;
+}
+function snapsFor(name){
+  const list=(window.SNAPS||[]).map(s=>({through:s.through,v:s.non[name]})).filter(s=>s.v!=null);
+  const live=salesPeople.find(p=>p.name===name);
+  if(live&&(!list.length||list[list.length-1].through<rep.through))list.push({through:rep.through,v:live.non,live:true});
+  return list.filter(s=>s.through.slice(0,7)===rep.through.slice(0,7)).map(s=>({...s,day:Number(s.through.slice(8))}));
+}
+function idealOf(name){
+  const s=salesPeople.find(p=>p.name===name),days=schedOf(name);if(!s||!days)return null;
+  const tw=days.reduce((a,x)=>a+x.w,0);if(!tw)return null;
+  const T=s.nonTarget;let c=0;days.forEach(x=>{x.ideal=T*x.w/tw;c+=x.ideal;x.cum=c});
+  const snaps=snapsFor(name);let prev={day:0,v:0};
+  snaps.forEach(sp=>{sp.cumIdeal=days[sp.day-1].cum;sp.from=prev.day+1;sp.seg=sp.v-prev.v;sp.segIdeal=sp.cumIdeal-(prev.day?days[prev.day-1].cum:0);prev=sp});
+  const last=snaps[snaps.length-1];
+  return {days,T,snaps,last,actual:last?last.v:s.non,idealNow:last?last.cumIdeal:0};
+}
+let calSel=null;
+function idealCard(name){
+  const I=idealOf(name);
+  if(!I)return SC?'':'<div class="card"><p class="note">讀不到本月點名班表，暫時無法算理想業績。</p></div>';
+  const {days,last}=I,gap=I.actual-I.idealNow,rt=I.idealNow?I.actual/I.idealNow:0;
+  const segOf=d=>I.snaps.find(sp=>d>=sp.from&&d<=sp.day);
+  const first=new Date(Date.UTC(Y,M-1,1)).getUTCDay(); // 0=日
+  const lead=(first+6)%7; // 週一開頭
+  const today=last?last.day:0;
+  let cells='';for(let i=0;i<lead;i++)cells+='<span></span>';
+  days.forEach(x=>{const sp=segOf(x.d);let cls=x.w?'':'off';
+    if(sp&&x.w)cls+=sp.seg>=sp.segIdeal?' ok':' bad';if(!sp)cls+=' fut';if(x.d===today)cls+=' td';
+    cells+=`<button type="button" class="${cls}" data-cal="${x.d}" aria-pressed="${calSel===x.d}"><b>${x.d}</b><span>${esc(x.code||'—')}</span><i>${x.w?(x.ideal/1e4).toFixed(1)+'萬':''}</i></button>`});
+  let det='';
+  if(calSel&&days[calSel-1]){const x=days[calSel-1],sp=segOf(x.d);
+    det=`<div class="det"><div><b>${M}/${x.d}　${esc(x.raw||'—')}${x.run?'（'+esc(x.run)+'）':''}</b><span>權值 ${x.w?Math.round(x.w*15)+'/15':'0'}</span></div>
+    <div><span>當天理想</span><b>${fmt(x.ideal)}</b></div><div><span>累計理想（至 ${M}/${x.d}）</span><b>${fmt(x.cum)}</b></div>
+    ${sp?`<div><span>${sp.from===sp.day?`${M}/${sp.day} 實際`:`${M}/${sp.from}–${sp.day} 合計實際`}</span><b>${fmt(sp.seg)}</b></div><div><span>同期理想</span><b>${fmt(sp.segIdeal)}</b></div><div><span>差距／達成</span><b class="${sp.seg>=sp.segIdeal?'okc':'bad'}">${sp.seg>=sp.segIdeal?'+':''}${fmt(sp.seg-sp.segIdeal)}　${pct(sp.seg,sp.segIdeal)}</b></div>${sp.day===x.d?`<div><span>累計實際（至 ${M}/${sp.day}）</span><b>${fmt(sp.v)}　${pct(sp.v,sp.cumIdeal)}</b></div>`:''}`:'<div><span>實際</span><span>尚無資料</span></div>'}</div>`}
+  return `<div class="card"><h2>理想業績（非菸）<small>依班表符號・截至 ${md(rep.through)}</small></h2>
+  ${kpis([{l:'理想至今',v:fmt(I.idealNow)},{l:'實際非菸',v:fmt(I.actual)},{l:'達成理想',v:pct(I.actual,I.idealNow),c:I.actual>=I.idealNow?'ok':'bad'}])}
+  <p class="note">${gap>=0?`超前 <b class="okc">${fmt(gap)}</b> 元`:`落後 <b class="bad">${fmt(-gap)}</b> 元`} · 月目標 ${fmt(I.T)}（依各日權值分配，屬估計）</p>
+  <div class="cal">${['一','二','三','四','五','六','日'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells}</div>
+  <div class="lg"><span style="--c:#bfe3cd">達理想</span><span style="--c:#f3c9b8">未達</span><span style="--c:#e6e6e0">休／L9</span><span>格內＝符號＋當天理想</span></div>${det}
+  <p class="note">權值：L1/L2＝1、1上/1下/2/外2＝1/15、3/$/5/7/8＝6/15、6＝4/15、44＝8/15、45上/下＝3/15、L9 與休假＝0。實際為累計紀錄相減，隔多天的會合併比較。</p></div>`;
+}
+
 /* ================= 我的戰報 ================= */
 function viewMe(){
   if(!me)return `<div class="card"><p class="empty">先在上方選你的名字，<br>這頁會把五個戰報整理成你一個人的待辦。</p></div>`;
-  const p=byName[me],out=[];
+  const p=byName[me],out=[idealCard(me)];
   // 個人業績
   const s=salesPeople.find(x=>x.name===me);
   if(s){
@@ -143,10 +208,10 @@ function viewSales(){
   const k=salesMode,tk=k+'Target';
   const tot=salesPeople.reduce((s,p)=>s+p[k],0),tgt=salesTargets[1][k]+salesTargets[2][k];
   const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+p[k],0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)} · 預估 ${pct(proj(a),t)}</span>${bar(a,t,true)}</div><span class="tag ${a>=t?'ok':'no'}">${pct(a,t)}</span></div>`}).join('');
-  const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>({name:p.name,group:p.group,v:p[k],t:p[tk]})).sort((a,b)=>b.v-a.v);
+  const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=k==='non'?idealOf(p.name):null;return {name:p.name,group:p.group,v:p[k],t:p[tk],id:I?I.idealNow:null}}).sort((a,b)=>{if(k!=='non'||!SC)return b.v-a.v;const r=x=>x.id?x.v/x.id:-1;return r(b)-r(a)||b.v-a.v});
   return `<div class="seg">${[['total','含菸總業績'],['non','非菸業績']].map(([v,l])=>`<button data-sm="${v}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>
   <div class="card"><h2>兩組合計<small>目標 ${fmt(tgt)}</small></h2>${kpis([{l:'累計',v:fmt(tot)},{l:'達成率',v:pct(tot,tgt),c:tot>=tgt?'ok':''},{l:'月底預估',v:pct(proj(tot),tgt),c:proj(tot)>=tgt?'ok':'bad'}])}${bar(tot,tgt,true)}${grp}</div>
-  <div class="card">${groupBtns()}${rankTable(rows,[{h:'業績',f:r=>`<b>${fmt(r.v)}</b><span class="sm">目標 ${fmt(r.t)}</span>`},{h:'達成／預估',f:r=>`<span class="${r.v>=r.t?'okc':''}">${pct(r.v,r.t)}</span><span class="sm ${proj(r.v)>=r.t?'okc':'bad'}">${pct(proj(r.v),r.t)}</span>`}])}</div>`;
+  <div class="card">${groupBtns()}${rankTable(rows,[{h:'業績',f:r=>`<b>${fmt(r.v)}</b><span class="sm">目標 ${fmt(r.t)}</span>`},{h:'達成／預估',f:r=>`<span class="${r.v>=r.t?'okc':''}">${pct(r.v,r.t)}</span><span class="sm ${proj(r.v)>=r.t?'okc':'bad'}">${pct(proj(r.v),r.t)}</span>`},...(k==='non'&&SC?[{h:'理想差距',f:r=>!r.id?'<span class="sm">至今無排班</span>':`<b class="${r.v>=r.id?'okc':'bad'}">${pct(r.v,r.id)}</b><span class="sm">${r.v>=r.id?'+':''}${fmt(r.v-r.id)}</span>`}]:[])])}${k==='non'&&SC?'<p class="note">非菸模式依「實際÷理想至今」排序；理想依點名班表權值推估。</p>':''}</div>`;
 }
 
 /* ================= 經營王 ================= */
@@ -193,6 +258,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if('big' in d){lightbox(d.big,d.cap);return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
+  if(d.cal){calSel=calSel===Number(d.cal)?null:Number(d.cal);render();return}
   if(d.tab){tab=d.tab;store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
   if(d.grp){groupPref.v=d.grp;store.set('grp',d.grp)}
   else if(d.pk){promoKind=d.pk;store.set('pk',d.pk)}
