@@ -107,6 +107,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--sub);padding:4px 0}
 
 <script src="wiki-map.js?v=2"></script>
 <script src="snap.js?v=1"></script>
+<script src="daily.js?v=1"></script>
 <script>
 /* 資料直接讀原站（script 不受跨網域限制）；原站讀不到時改用 data/ 備份 */
 (function(){
@@ -119,7 +120,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  fetch('/rollcall/rollcall.html?t='+t,{cache:'no-store'}).then(function(r){return r.text()}).then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=6';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=7';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
