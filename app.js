@@ -250,6 +250,7 @@ const VIEWS={me:viewMe,promo:viewPromo,push:viewPush,sales:viewSales,king:viewKi
 function render(){
   if(!VIEWS[tab])tab='me';
   document.body.classList.toggle('choc',tab==='promo'&&promoKind==='choc');
+  document.querySelector('.who').hidden=tab!=='me';
   $('#dock').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}">${svg(k)}${l}</button>`).join('');
   $('#view').innerHTML=VIEWS[tab]();
   const sel=$('#promoSel');if(sel)sel.onchange=()=>{promoCol=Number(sel.value);store.set('pc',promoCol);render()};
