@@ -148,13 +148,13 @@ function viewMe(){
     out.push(`<div class="card"><h2>Push money<small>已得 ${tv} 張百元券（NT$ ${fmt(tv*100)}）</small></h2>${near.map(r=>`<div class="row"><div class="l"><b>${esc(r.c.name)}</b><span class="sm">${r.qty} PCS · 每 ${r.c.threshold} 得 1 張 · 已得 ${r.v} 張</span>${thumbs(r.c,4)}</div><span class="tag ${r.gap<=2?'ok':'no'}">再 ${r.gap} 得下一張</span></div>`).join('')}</div>`);
   }
   // 經營王
-  const kp=kingData.people.find(x=>x.name===me);
+  const kp=KING_ON&&kingData.people.find(x=>x.name===me);
   if(kp){
     const ended=kingData.through>=kingData.end;
     out.push(`<div class="card"><h2>經營王挑戰賽<small>${md(kingData.start)}～${md(kingData.end)}${ended?' · 已結束':''}</small></h2>${kingData.products.map(pr=>{const a=(kp.values[pr.sku]||{}).qty||0,t=kp.targets?kp.targets[pr.sku]:0;return `<div class="row"><div class="l"><b>${esc(pr.name)}</b><span class="sm">${a}${t?`／${t}`:''} 單位${t?` · ${pct(a,t)}`:''}</span></div>${t?`<span class="tag ${a>=t?'ok':'no'}">${a>=t?'達標':'差 '+(t-a)}</span>`:'<span class="tag">免設目標</span>'}</div>`}).join('')}</div>`);
   }
   // 帝王
-  const dp=dewarsData.people.find(x=>x.name===me);
+  const dp=DEWARS_ON&&dewarsData.people.find(x=>x.name===me);
   if(dp){
     const g=dewarsData.people.filter(x=>x.group===p.group).sort((a,b)=>b.amount-a.amount);
     out.push(`<div class="card"><h2>帝王活動<small>${GN[p.group]}第 ${g.findIndex(x=>x.name===me)+1}／${g.length} 名</small></h2><div class="big">NT$ ${fmt(dp.amount)}</div><p class="note">全倉庫帝王累計實售金額</p></div>`);
@@ -246,12 +246,15 @@ function viewDewars(){
 const ICON={"me": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "promo": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "push": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>", "sales": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>", "king": "<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>", "dewars": "<path d=\"M8 22h8\"/><path d=\"M7 10h10\"/><path d=\"M12 15v7\"/><path d=\"M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z\"/>"};
 const svg=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 const TABS=[['me','我的'],['promo','每月促銷'],['push','Push'],['sales','業績'],['king','經營王'],['dewars','帝王']];
+const KING_ON=typeof kingData!=='undefined'&&kingData.end>=rep.from&&kingData.through<kingData.end;   // 活動已結束或非本月就隱藏
+const DEWARS_ON=typeof dewarsData!=='undefined'&&dewarsData.through>=rep.from;
+const TABS_ON=TABS.filter(([k])=>(k!=='king'||KING_ON)&&(k!=='dewars'||DEWARS_ON));
 const VIEWS={me:viewMe,promo:viewPromo,push:viewPush,sales:viewSales,king:viewKing,dewars:viewDewars};
 function render(){
-  if(!VIEWS[tab])tab='me';
+  if(!VIEWS[tab]||!TABS_ON.some(([k])=>k===tab))tab='me';
   document.body.classList.toggle('choc',tab==='promo'&&promoKind==='choc');
   document.querySelector('.who').hidden=tab!=='me';
-  $('#dock').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}">${svg(k)}${l}</button>`).join('');
+  $('#dock').style.setProperty('--n',TABS_ON.length);$('#dock').innerHTML=TABS_ON.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}">${svg(k)}${l}</button>`).join('');
   $('#view').innerHTML=VIEWS[tab]();
   const sel=$('#promoSel');if(sel)sel.onchange=()=>{promoCol=Number(sel.value);store.set('pc',promoCol);render()};
   const mine=document.querySelector('tr.me');if(mine&&tab!=='me'&&render.scroll){mine.scrollIntoView({block:'center'});render.scroll=false}
