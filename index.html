@@ -93,12 +93,13 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);padding:6px 0}
 .cal button.off{background:var(--bg);color:var(--dim)}
 .cal button.fut{opacity:.6}
 .cal button.ok{background:var(--okbg);border-color:rgba(95,212,154,.45)}.cal button.bad{background:var(--warnbg);border-color:rgba(255,138,122,.45)}
-.cal button em{font-style:normal;font-weight:800;font-size:10.5px}.cal button em.dp{color:#5fd49a}.cal button em.dn{color:#ff8a7a}.cal button em.dz{color:var(--mut)}.cal button[aria-pressed=true] em{color:#fff}
 .cal button.td{box-shadow:inset 0 0 0 2px var(--sel)}
 .cal button[aria-pressed=true]{background:linear-gradient(160deg,#3b7bf6,#2158d8);border-color:#4f86f0;color:#fff}.cal button[aria-pressed=true] i{color:#dbe7ff}
 .det{background:var(--faint);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;font-size:13px}
 .det div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 .lg{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--mut);margin-top:6px}.lg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:3px;vertical-align:-1px;background:var(--c)}
+.rule{display:inline-block;margin:0 0 6px;padding:4px 10px;border-radius:8px;background:rgba(95,212,154,.14);color:var(--ok);font-weight:800;font-size:13.5px}
+.card.wk.red{border-color:rgba(230,171,77,.6)}.card.wk.red .rule{background:rgba(230,171,77,.16);color:#f0c07a}
 .foot{text-align:center;font-size:11px;color:var(--dim);margin:14px 0}
 .foot a{color:var(--mut)}
 </style>
@@ -120,6 +121,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);padding:6px 0}
 <script src="wiki-map.js?v=2"></script>
 <script src="snap.js?v=2"></script>
 <script src="daily.js?v=3"></script>
+<script src="whisky.js?v=1"></script>
 <script>
 /* 資料直接讀原站（script 不受跨網域限制）；原站讀不到時改用 data/ 備份 */
 (function(){

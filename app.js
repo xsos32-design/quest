@@ -105,11 +105,10 @@ function idealCard(name){
   const first=new Date(Date.UTC(Y,M-1,1)).getUTCDay(); // 0=日
   const lead=(first+6)%7; // 週一開頭
   const today=I.upto;
-  const dfx=x=>{if(x.act==null||!(x.w||x.act))return '';const v=x.act-x.ideal,r=Math.round(v/1e3)/10;return r===0?'<em class="dz">±0</em>':`<em class="${v>0?'dp':'dn'}">${v>0?'+':'−'}${Math.abs(r).toFixed(1)}萬</em>`};
   let cells='';for(let i=0;i<lead;i++)cells+='<span></span>';
   days.forEach(x=>{const sp=segOf(x.d);let cls=x.w?'':'off';
     if(x.act!=null&&(x.w||x.act))cls+=x.act>=x.ideal?' ok':' bad';else if(sp&&x.w)cls+=sp.seg>=sp.segIdeal?' ok':' bad';if(!sp&&x.act==null)cls+=' fut';if(x.d===today)cls+=' td';
-    cells+=`<button type="button" class="${cls}" data-cal="${x.d}" aria-pressed="${calSel===x.d}"><b>${x.d}</b><span>${esc(x.code||'—')}</span><i>${x.w?(x.ideal/1e4).toFixed(1)+'萬':''}</i>${dfx(x)}</button>`});
+    cells+=`<button type="button" class="${cls}" data-cal="${x.d}" aria-pressed="${calSel===x.d}"><b>${x.d}</b><span>${esc(x.code||'—')}</span><i>${x.w?(x.ideal/1e4).toFixed(1)+'萬':''}</i></button>`});
   let det='';
   if(calSel&&days[calSel-1]){const x=days[calSel-1],sp=segOf(x.d);
     det=`<div class="det"><div><b>${M}/${x.d}　${esc(x.raw||'—')}${x.run?'（'+esc(x.run)+'）':''}</b><span>權值 ${x.w?Math.round(x.w*15)+'/15':'0'}</span></div>
@@ -120,7 +119,7 @@ function idealCard(name){
   ${kpis([{l:'理想至今',v:fmt(I.idealNow)},{l:I.est?'實際非菸（含估）':'實際非菸',v:fmt(I.actual)},{l:'達成理想',v:pct(I.actual,I.idealNow),c:I.actual>=I.idealNow?'ok':'bad'}])}
   <p class="note">${gap>=0?`超前 <b class="okc">${fmt(gap)}</b> 元`:`落後 <b class="bad">${fmt(-gap)}</b> 元`} · 月目標 ${fmt(I.T)}（依各日權值分配，屬估計）</p>
   <div class="cal">${['一','二','三','四','五','六','日'].map((w,i)=>`<span class="wd ${i===5?'sat':i===6?'sun':''}">${w}</span>`).join('')}${cells}</div>
-  <div class="lg"><span style="--c:#5fd49a">達理想</span><span style="--c:#ff8a7a">未達</span><span style="--c:#2a3340">休／L9</span><span style="--c:#2d6cf0">最新一天</span><span>格內＝符號＋當天理想＋當天正負額</span></div>${det}
+  <div class="lg"><span style="--c:#5fd49a">達理想</span><span style="--c:#ff8a7a">未達</span><span style="--c:#2a3340">休／L9</span><span style="--c:#2d6cf0">最新一天</span><span>格內＝符號＋當天理想</span></div>${det}
   <p class="note">權值：L1/L2＝1、1上/1下/2/外2＝1/15、3/$/5/7/8＝6/15、6＝4/15、44＝8/15、45上/下＝3/15、L9 與休假＝0。${I.est?`實際＝原站非菸累計（至 ${M}/${I.base}）＋ 之後日報「巧克力＋酒類」（估，不含其他非菸品）。`:''}單日顏色依日報；沒有日報的日子用原站累計區段比較。</p></div>`;
 }
 
@@ -187,8 +186,15 @@ function viewPromo(){
 
 /* ================= Push money ================= */
 let pushIdx=store.get('pi')||'all';
+function viewWhisky(){
+  const W=window.WHISKY;if(!W)return '<div class="card"><p class="empty">沒有酒類獎勵資料</p></div>';
+  return `<div class="card"><h2>高單價酒類獎勵<small>${W.month.slice(5)} 月・共 ${W.groups.reduce((n,g)=>n+g.items.length,0)} 品項</small></h2><p class="note">獎金類為現金獎勵；Macallan／Royal Salute 為贈酒。黃色＝原表紅字項目。</p></div>`+
+  W.groups.map(g=>`<div class="card wk${g.red?' red':''}"><h2>${esc(g.brand)}</h2><div class="rule">${esc(g.rule)}</div>${g.note?`<p class="note">※ ${esc(g.note)}</p>`:''}${g.items.map(([c,n])=>`<div class="row"><div class="l"><b>${esc(n)}</b><span class="sm">${esc(c)}</span></div></div>`).join('')}</div>`).join('');
+}
 function viewPush(){
   const vouch=(it)=>Math.floor(it.qty/campaigns[it.activity].threshold);
+  const chips=`<div class="seg">${[['all','全部'],...(window.WHISKY?[['wk','🥃 酒類獎金']]:[]),...campaigns.map((c,i)=>[String(i),c.short])].map(([v,l])=>`<button data-pi="${v}" aria-pressed="${pushIdx===v}">${esc(l)}</button>`).join('')}</div>`;
+  if(pushIdx==='wk')return chips+viewWhisky();
   let rows,head,cols;
   if(pushIdx==='all'){
     rows=people.map(p=>({name:p.name,group:byName[p.name]?byName[p.name].group:0,qty:p.items.reduce((s,i)=>s+i.qty,0),v:p.items.reduce((s,i)=>s+vouch(i),0)}));
@@ -202,7 +208,7 @@ function viewPush(){
   }
   const all=rows;rows=rows.filter(r=>inGroup(r.group)).sort((a,b)=>b.v-a.v||b.qty-a.qty);
   const tv=all.reduce((s,r)=>s+r.v,0),tq=all.reduce((s,r)=>s+r.qty,0);
-  return `<div class="seg">${[['all','全部'],...campaigns.map((c,i)=>[String(i),c.short])].map(([v,l])=>`<button data-pi="${v}" aria-pressed="${pushIdx===v}">${esc(l)}</button>`).join('')}</div>
+  return `${chips}
   <div class="card">${head}${kpis([{l:'兩組 PCS',v:fmt(tq)},{l:'百元券合計',v:fmt(tv)+' 張'},{l:'折合',v:'NT$ '+fmt(tv*100)}])}<p class="note">活動期間 ${M}/1–${M}/${monthDays}；每達門檻得 7-ELEVEN 100 元禮券，無上限。網站為試算，實際依公司公告。</p></div>
   <div class="card">${groupBtns()}${rankTable(rows,cols)}</div>`;
 }
