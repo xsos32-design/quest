@@ -105,10 +105,11 @@ function idealCard(name){
   const first=new Date(Date.UTC(Y,M-1,1)).getUTCDay(); // 0=日
   const lead=(first+6)%7; // 週一開頭
   const today=I.upto;
+  const dfx=x=>{if(x.act==null||!(x.w||x.act))return '';const v=x.act-x.ideal,r=Math.round(v/1e3)/10;return r===0?'<em class="dz">±0</em>':`<em class="${v>0?'dp':'dn'}">${v>0?'+':'−'}${Math.abs(r).toFixed(1)}萬</em>`};
   let cells='';for(let i=0;i<lead;i++)cells+='<span></span>';
   days.forEach(x=>{const sp=segOf(x.d);let cls=x.w?'':'off';
     if(x.act!=null&&(x.w||x.act))cls+=x.act>=x.ideal?' ok':' bad';else if(sp&&x.w)cls+=sp.seg>=sp.segIdeal?' ok':' bad';if(!sp&&x.act==null)cls+=' fut';if(x.d===today)cls+=' td';
-    cells+=`<button type="button" class="${cls}" data-cal="${x.d}" aria-pressed="${calSel===x.d}"><b>${x.d}</b><span>${esc(x.code||'—')}</span><i>${x.w?(x.ideal/1e4).toFixed(1)+'萬':''}</i></button>`});
+    cells+=`<button type="button" class="${cls}" data-cal="${x.d}" aria-pressed="${calSel===x.d}"><b>${x.d}</b><span>${esc(x.code||'—')}</span><i>${x.w?(x.ideal/1e4).toFixed(1)+'萬':''}</i>${dfx(x)}</button>`});
   let det='';
   if(calSel&&days[calSel-1]){const x=days[calSel-1],sp=segOf(x.d);
     det=`<div class="det"><div><b>${M}/${x.d}　${esc(x.raw||'—')}${x.run?'（'+esc(x.run)+'）':''}</b><span>權值 ${x.w?Math.round(x.w*15)+'/15':'0'}</span></div>
@@ -119,7 +120,7 @@ function idealCard(name){
   ${kpis([{l:'理想至今',v:fmt(I.idealNow)},{l:I.est?'實際非菸（含估）':'實際非菸',v:fmt(I.actual)},{l:'達成理想',v:pct(I.actual,I.idealNow),c:I.actual>=I.idealNow?'ok':'bad'}])}
   <p class="note">${gap>=0?`超前 <b class="okc">${fmt(gap)}</b> 元`:`落後 <b class="bad">${fmt(-gap)}</b> 元`} · 月目標 ${fmt(I.T)}（依各日權值分配，屬估計）</p>
   <div class="cal">${['一','二','三','四','五','六','日'].map((w,i)=>`<span class="wd ${i===5?'sat':i===6?'sun':''}">${w}</span>`).join('')}${cells}</div>
-  <div class="lg"><span style="--c:#5fd49a">達理想</span><span style="--c:#ff8a7a">未達</span><span style="--c:#2a3340">休／L9</span><span style="--c:#2d6cf0">最新一天</span><span>格內＝符號＋當天理想</span></div>${det}
+  <div class="lg"><span style="--c:#5fd49a">達理想</span><span style="--c:#ff8a7a">未達</span><span style="--c:#2a3340">休／L9</span><span style="--c:#2d6cf0">最新一天</span><span>格內＝符號＋當天理想＋當天正負額</span></div>${det}
   <p class="note">權值：L1/L2＝1、1上/1下/2/外2＝1/15、3/$/5/7/8＝6/15、6＝4/15、44＝8/15、45上/下＝3/15、L9 與休假＝0。${I.est?`實際＝原站非菸累計（至 ${M}/${I.base}）＋ 之後日報「巧克力＋酒類」（估，不含其他非菸品）。`:''}單日顏色依日報；沒有日報的日子用原站累計區段比較。</p></div>`;
 }
 
