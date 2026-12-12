@@ -115,7 +115,7 @@ function idealCard(name){
   if(calSel&&days[calSel-1]){const x=days[calSel-1],sp=segOf(x.d);
     det=`<div class="det"><div><b>${M}/${x.d}　${esc(x.raw||'—')}${x.run?'（'+esc(x.run)+'）':''}</b><span>權值 ${x.w?Math.round(x.w*15)+'/15':'0'}</span></div>
     <div><span>當天理想</span><b>${fmt(x.ideal)}</b></div><div><span>累計理想（至 ${M}/${x.d}）</span><b>${fmt(x.cum)}</b></div>
-    ${x.act!=null?`<div><span>當天實際（日報 酒＋巧，估）</span><b>${fmt(x.act)}</b></div><div><span>當天差距／達成</span><b class="${x.act>=x.ideal?'okc':'bad'}">${x.act>=x.ideal?'+':''}${fmt(x.act-x.ideal)}　${x.ideal?pct(x.act,x.ideal):'休假日'}</b></div>`:''}
+    ${(()=>{const k=symKey(x.code||'');if(!k)return '';const S=symData('non');const b=S.by[k];return b?`<div><span>${esc(k)} 符號平均（日報）</span><b>${fmt(b.avg)}</b></div>`:''})()}${x.act!=null?`<div><span>當天實際（日報 酒＋巧，估）</span><b>${fmt(x.act)}</b></div><div><span>當天差距／達成</span><b class="${x.act>=x.ideal?'okc':'bad'}">${x.act>=x.ideal?'+':''}${fmt(x.act-x.ideal)}　${x.ideal?pct(x.act,x.ideal):'休假日'}</b></div>`:''}
     ${sp?`<div><span>${sp.from===sp.day?`${M}/${sp.day} 實際`:`${M}/${sp.from}–${sp.day} 合計實際`}</span><b>${fmt(sp.seg)}</b></div><div><span>同期理想</span><b>${fmt(sp.segIdeal)}</b></div><div><span>差距／達成</span><b class="${sp.seg>=sp.segIdeal?'okc':'bad'}">${sp.seg>=sp.segIdeal?'+':''}${fmt(sp.seg-sp.segIdeal)}　${pct(sp.seg,sp.segIdeal)}</b></div>${sp.day===x.d?`<div><span>累計實際（至 ${M}/${sp.day}）</span><b>${fmt(sp.v)}　${pct(sp.v,sp.cumIdeal)}</b></div>`:''}`:(x.act==null?'<div><span>實際</span><span>尚無資料</span></div>':'')}</div>`}
   return `<div class="card"><h2>理想業績（非菸）<small>依班表符號・截至 ${M}/${I.upto}</small></h2>
   ${kpis([{l:'理想至今',v:fmt(I.idealNow)},{l:I.est?'實際非菸（含估）':'實際非菸',v:fmt(I.actual)},{l:'達成理想',v:pct(I.actual,I.idealNow),c:I.actual>=I.idealNow?'ok':'bad'}])}
@@ -123,6 +123,41 @@ function idealCard(name){
   <div class="cal">${['一','二','三','四','五','六','日'].map((w,i)=>`<span class="wd ${i===5?'sat':i===6?'sun':''}">${w}</span>`).join('')}${cells}</div>
   <div class="lg"><span style="--c:#5fd49a">達理想</span><span style="--c:#ff8a7a">未達</span><span style="--c:#2a3340">休／L9</span><span style="--c:#2d6cf0">最新一天</span><span>格內＝符號＋當天理想</span></div>${det}
   <p class="note">權值：L1/L2＝1、1上/1下/2/外2＝1/15、3/$/5/7/8＝6/15、6＝4/15、44＝8/15、45上/下＝3/15、L9 與休假＝0。${I.est?`實際＝原站非菸累計（至 ${M}/${I.base}）＋ 之後日報「巧克力＋酒類」（估，不含其他非菸品）。`:''}單日顏色依日報；沒有日報的日子用原站累計區段比較。</p></div>`;
+}
+
+
+/* ================= 符號均值（日報實際，依點名班表符號分組） ================= */
+let symMetric=store.get('symm')||'non',symOpen=null,symPerson=null;
+const symKey=code=>{if(/^L9/.test(code))return 'L9';let k=code.replace(/^外[BT]2?/,'外2').replace(/^[BT]/,'');return (k in W15||k==='L9')?k:null};
+const SYM_ORDER=['L1','L2','44','3','$','5','7','8','6','45上','45下','1上','1下','2','外2','L9'];
+function dayVal(name,d,metric){const k=`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const day=(window.DAILY||{})[k];if(!day)return null;const r=day[name];if(!r)return 0;return metric==='total'?r[0]:r[1]+r[2]}
+function symData(metric){
+  const recs=[];
+  salesPeople.forEach(p=>{if(!inGroup(p.group))return;const days=schedOf(p.name);if(!days)return;
+    days.forEach(x=>{const key=symKey(x.code);if(!key)return;const v=dayVal(p.name,x.d,metric);if(v==null)return;recs.push({name:p.name,group:p.group,d:x.d,key,code:x.code,v})})});
+  const by={};recs.forEach(r=>{const b=by[r.key]||(by[r.key]={n:0,sum:0,max:0,zero:0});b.n++;b.sum+=r.v;b.max=Math.max(b.max,r.v);if(!r.v)b.zero++});
+  Object.values(by).forEach(b=>b.avg=b.sum/b.n);
+  const people={};recs.forEach(r=>{const q=people[r.name]||(people[r.name]={name:r.name,group:r.group,act:0,exp:0,n:0,days:[]});q.act+=r.v;q.exp+=by[r.key].avg;q.n++;q.days.push(r)});
+  return {recs,by,people:Object.values(people)};
+}
+function viewSym(){
+  const S=symData(symMetric),keys=SYM_ORDER.filter(k=>S.by[k]);
+  const dates=Object.keys(window.DAILY||{}).sort();
+  const lab=symMetric==='total'?'含菸總額':'非菸（酒＋巧）';
+  const symRows=keys.map(k=>{const b=S.by[k],open=symOpen===k;
+    const list=open?S.recs.filter(r=>r.key===k).sort((a,c)=>c.v-a.v).map(r=>`<div class="row"><div class="l"><b class="${r.name===me?'okc':''}">${esc(r.name)} <span class="sm" style="display:inline">${M}/${r.d}・${esc(r.code)}</span></b></div><span class="tag ${r.v>=b.avg?'ok':'no'}">${fmt(r.v)}</span></div>`).join(''):'';
+    return `<tr data-sym="${k}" class="${open?'me':''}" style="cursor:pointer"><td><b>${esc(k)}</b><span class="sm">${W15[k]?Math.round(W15[k])+'/15':'不計'}</span></td><td class="r">${b.n}</td><td class="r"><b>${fmt(b.avg)}</b></td><td class="r">${fmt(b.max)}</td></tr>${open?`<tr><td colspan="4">${list}</td></tr>`:''}`}).join('');
+  const ppl=S.people.filter(q=>q.exp>0).map(q=>({...q,idx:q.act/q.exp})).sort((a,b)=>b.idx-a.idx);
+  const pRows=ppl.map((q,i)=>{const open=symPerson===q.name;
+    const det=open?q.days.sort((a,b)=>a.d-b.d).map(r=>{const av=S.by[r.key].avg;return `<div class="row"><div class="l"><b>${M}/${r.d}　${esc(r.code)}</b><span class="sm">符號均值 ${fmt(av)}</span></div><span class="tag ${r.v>=av?'ok':'no'}">${fmt(r.v)}（${r.v>=av?'+':''}${fmt(r.v-av)}）</span></div>`}).join(''):'';
+    return `<tr data-sp="${esc(q.name)}" class="${q.name===me?'me':''}" style="cursor:pointer"><td class="rk ${i<3?'top':''}">${i+1}</td><td><span class="nm">${esc(q.name)}</span>${groupPref.v==='all'?`<span class="sm g${q.group}">${GN[q.group]}</span>`:''}<span class="sm">${q.n} 個站位日</span></td><td class="r"><b>${fmt(q.act)}</b><span class="sm">均值應有 ${fmt(q.exp)}</span></td><td class="r"><b class="${q.idx>=1?'okc':'bad'}">${(q.idx*100).toFixed(0)}%</b><span class="sm">${q.act>=q.exp?'+':''}${fmt(q.act-q.exp)}</span></td></tr>${open?`<tr><td colspan="4">${det}</td></tr>`:''}`}).join('');
+  return `<div class="seg">${[['non','非菸（酒＋巧）'],['total','含菸總額']].map(([v,l])=>`<button data-symm="${v}" aria-pressed="${symMetric===v}">${l}</button>`).join('')}</div>
+  <div class="card">${groupBtns()}<h2>各符號平均實際<small>${dates.length?`${md(dates[0])}–${md(dates[dates.length-1])} 日報・${dates.length} 天`:'尚無日報'}</small></h2>
+  <table><thead><tr><th>符號</th><th class="r">人次</th><th class="r">平均</th><th class="r">最高</th></tr></thead><tbody>${symRows}</tbody></table>
+  <p class="note">點符號看每一筆。${lab}＝每日日報數字；只算點名班表上有站位的日子（休假不算），同號碼的 B／T 合併計算。</p></div>
+  <div class="card"><h2>個人 vs 符號均值<small>實際 ÷ 依各自符號的均值合計</small></h2>
+  <table><thead><tr><th class="rk">#</th><th>姓名</th><th class="r">實際</th><th class="r">指數</th></tr></thead><tbody>${pRows}</tbody></table>
+  <p class="note">100% ＝ 跟排到同樣符號的人平均一樣；點人名看每天跟該符號均值的差距。換班未更新到點名表的日子會被算在原符號。</p></div>`;
 }
 
 /* ================= 我的戰報 ================= */
@@ -252,13 +287,13 @@ function viewDewars(){
 }
 
 /* ---------- 框架 ---------- */
-const ICON={"me": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "promo": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "push": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>", "sales": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>", "king": "<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>", "dewars": "<path d=\"M8 22h8\"/><path d=\"M7 10h10\"/><path d=\"M12 15v7\"/><path d=\"M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z\"/>"};
+const ICON={"sym":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","me": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "promo": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "push": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>", "sales": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>", "king": "<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>", "dewars": "<path d=\"M8 22h8\"/><path d=\"M7 10h10\"/><path d=\"M12 15v7\"/><path d=\"M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z\"/>"};
 const svg=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
-const TABS=[['me','我的'],['promo','每月促銷'],['push','Push'],['sales','業績'],['king','經營王'],['dewars','帝王']];
+const TABS=[['me','我的'],['promo','每月促銷'],['push','Push'],['sales','業績'],['sym','符號'],['king','經營王'],['dewars','帝王']];
 const KING_ON=typeof kingData!=='undefined'&&kingData.end>=rep.from&&kingData.through<kingData.end;   // 活動已結束或非本月就隱藏
 const DEWARS_ON=typeof dewarsData!=='undefined'&&dewarsData.through>=rep.from;
 const TABS_ON=TABS.filter(([k])=>(k!=='king'||KING_ON)&&(k!=='dewars'||DEWARS_ON));
-const VIEWS={me:viewMe,promo:viewPromo,push:viewPush,sales:viewSales,king:viewKing,dewars:viewDewars};
+const VIEWS={me:viewMe,sym:viewSym,promo:viewPromo,push:viewPush,sales:viewSales,king:viewKing,dewars:viewDewars};
 function render(){
   if(!VIEWS[tab]||!TABS_ON.some(([k])=>k===tab))tab='me';
   document.body.classList.toggle('choc',tab==='promo'&&promoKind==='choc');
@@ -274,6 +309,8 @@ function lightbox(src,cap){
   lb.querySelector('img').setAttribute('src',src||'');lb.querySelector('p').textContent=(cap||'')+(src?'':'（圖鑑尚無照片）');lb.hidden=false;
 }
 document.addEventListener('click',e=>{
+  const tr=e.target.closest('tr[data-sym],tr[data-sp]');
+  if(tr){if(tr.dataset.sym){symOpen=symOpen===tr.dataset.sym?null:tr.dataset.sym}else{symPerson=symPerson===tr.dataset.sp?null:tr.dataset.sp}render();return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if('big' in d){lightbox(d.big,d.cap);return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
@@ -283,6 +320,7 @@ document.addEventListener('click',e=>{
   else if(d.pk){promoKind=d.pk;store.set('pk',d.pk)}
   else if(d.pi){pushIdx=d.pi;store.set('pi',d.pi)}
   else if(d.sm){salesMode=d.sm;store.set('sm',d.sm)}
+  else if(d.symm){symMetric=d.symm;store.set('symm',d.symm)}
   else if(d.ks){kingSku=d.ks;store.set('ks',d.ks)}
   else return;
   render();
