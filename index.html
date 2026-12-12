@@ -100,6 +100,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);padding:6px 0}
 .lg{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--mut);margin-top:6px}.lg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:3px;vertical-align:-1px;background:var(--c)}
 .rule{display:inline-block;margin:0 0 6px;padding:4px 10px;border-radius:8px;background:rgba(95,212,154,.14);color:var(--ok);font-weight:800;font-size:13.5px}
 .card.wk.red{border-color:rgba(230,171,77,.6)}.card.wk.red .rule{background:rgba(230,171,77,.16);color:#f0c07a}
+.sub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;background:var(--surf);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}.sub button{border:0;background:none;color:var(--mut);padding:8px 4px;border-radius:9px;font-weight:800;font-size:13.5px;cursor:pointer}.sub button[aria-pressed=true]{background:var(--surf2);color:var(--tx);box-shadow:inset 0 -2px #8fd4ef}
 .foot{text-align:center;font-size:11px;color:var(--dim);margin:14px 0}
 .foot a{color:var(--mut)}
 </style>
@@ -134,7 +135,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  fetch('/rollcall/rollcall.html?t='+t,{cache:'no-store'}).then(function(r){return r.text()}).then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=13';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=14';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();

@@ -98,6 +98,36 @@ function idealOf(name){
   const idealNow=(upto?days[upto-1].cum:0)-miss.reduce((t,x)=>t+x.ideal,0);
   return {days,T,snaps,last,actual,upto,est,base,miss,idealNow};
 }
+function trendSvg(I){
+  // 累計理想 vs 累計實際（快照日用累計表真實值，其餘用日報估）
+  const {days,snaps}=I,snapAt={};snaps.forEach(sp=>snapAt[sp.day]=sp.v);
+  const pts=[];let cum=0;
+  for(const x of days){if(x.d>I.upto)break;if(snapAt[x.d]!=null)cum=snapAt[x.d];else if(x.act!=null)cum+=x.act;pts.push({d:x.d,a:cum,i:x.cum,snap:snapAt[x.d]!=null})}
+  if(pts.length<2)return '';
+  const W=340,H=150,P={l:40,r:8,t:10,b:20},mx=Math.max(...pts.map(p=>Math.max(p.a,p.i)))*1.08||1;
+  const lastD=pts[pts.length-1].d,X=d=>P.l+(d-1)/Math.max(1,lastD-1)*(W-P.l-P.r),Yv=v=>H-P.b-v/mx*(H-P.t-P.b);
+  const line=(k)=>pts.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+' '+Yv(p[k]).toFixed(1)).join(' ');
+  const idealAll=days.map((x,i)=>(i?'L':'M')+X(x.d).toFixed(1)+' '+Yv(Math.min(x.cum,mx)).toFixed(1)).join(' ');
+  const ticks=[0,.5,1].map(f=>{const v=mx*f/1.08;return `<line x1="${P.l}" x2="${W-P.r}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#28313e"/><text x="${P.l-4}" y="${Yv(v)+3}" text-anchor="end" font-size="9" fill="#8b95a4">${(v/1e4).toFixed(0)}萬</text>`}).join('');
+  const xt=[...new Set([1,Math.round(lastD/2),lastD])].filter(d=>d>=1).map(d=>`<text x="${X(d)}" y="${H-5}" text-anchor="${d===lastD?'end':d===1?'start':'middle'}" font-size="9" fill="#8b95a4">${M}/${d}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px" role="img" aria-label="累計理想與實際走勢">${ticks}${xt}
+  <path d="${line('i')}" fill="none" stroke="#8fd4ef" stroke-width="2"/>
+  <path d="${line('a')}" fill="none" stroke="#f0c07a" stroke-width="2.5"/>
+  ${pts.map(p=>`<circle cx="${X(p.d)}" cy="${Yv(p.a)}" r="${p.snap?3.5:2.2}" fill="${p.snap?'#f0c07a':'#0f131a'}" stroke="#f0c07a" stroke-width="1.5"/>`).join('')}</svg>
+  <div class="lg"><span style="--c:#8fd4ef">累計理想</span><span style="--c:#f0c07a">累計實際（實心＝累計表真實值）</span></div>`;
+}
+function symCard(name){
+  const S=symData('non'),q=S.people.find(x=>x.name===name);if(!q||!q.exp)return '';
+  const p=byName[name]||{group:0};
+  const grp=S.people.filter(x=>x.exp>0&&(byName[x.name]||{}).group===p.group).map(x=>({n:x.name,i:x.act/x.exp})).sort((a,b)=>b.i-a.i);
+  const rank=grp.findIndex(x=>x.n===name)+1,idx=q.act/q.exp;
+  const bySym={};q.days.forEach(r=>{const b=bySym[r.key]||(bySym[r.key]={k:r.key,n:0,a:0,e:0});b.n++;b.a+=r.v;b.e+=S.by[r.key].avg});
+  const list=Object.values(bySym).map(b=>({...b,r:b.e?b.a/b.e:0})).sort((a,b)=>b.r-a.r);
+  return `<div class="card"><h2>符號指數<small>${GN[p.group]||''}第 ${rank}／${grp.length} 名</small></h2>
+  ${kpis([{l:'實際（酒＋巧）',v:fmt(q.act)},{l:'符號均值應有',v:fmt(q.exp)},{l:'指數',v:(idx*100).toFixed(0)+'%',c:idx>=1?'ok':'bad'}])}
+  ${list.map(b=>`<div class="row"><div class="l"><b>${esc(b.k)}</b><span class="sm">${b.n} 天・你平均 ${fmt(b.a/b.n)}／符號平均 ${fmt(b.e/b.n)}</span></div><span class="tag ${b.r>=1?'ok':'no'}">${(b.r*100).toFixed(0)}%</span></div>`).join('')}
+  <p class="note">100%＝跟排到同樣符號的人平均一樣；依日報（巧克力＋酒類）計算。</p></div>`;
+}
 let calSel=null;
 function idealCard(name){
   const I=idealOf(name);
@@ -120,7 +150,7 @@ function idealCard(name){
   return `<div class="card"><h2>理想業績（非菸）<small>依班表符號・截至 ${M}/${I.upto}</small></h2>
   ${kpis([{l:'理想至今',v:fmt(I.idealNow)},{l:I.est?'實際非菸（含估）':'實際非菸',v:fmt(I.actual)},{l:'達成理想',v:pct(I.actual,I.idealNow),c:I.actual>=I.idealNow?'ok':'bad'}])}
   ${I.miss.length?`<p class="note bad">缺 ${I.miss.map(x=>M+'/'+x.d).join('、')} 日報：這幾天理想與實際都先不算</p>`:''}<p class="note">${gap>=0?`超前 <b class="okc">${fmt(gap)}</b> 元`:`落後 <b class="bad">${fmt(-gap)}</b> 元`} · 月目標 ${fmt(I.T)}（依各日權值分配，屬估計）</p>
-  <div class="cal">${['一','二','三','四','五','六','日'].map((w,i)=>`<span class="wd ${i===5?'sat':i===6?'sun':''}">${w}</span>`).join('')}${cells}</div>
+  ${trendSvg(I)}<div class="cal">${['一','二','三','四','五','六','日'].map((w,i)=>`<span class="wd ${i===5?'sat':i===6?'sun':''}">${w}</span>`).join('')}${cells}</div>
   <div class="lg"><span style="--c:#5fd49a">達理想</span><span style="--c:#ff8a7a">未達</span><span style="--c:#2a3340">休／L9</span><span style="--c:#2d6cf0">最新一天</span><span>格內＝符號＋當天理想</span></div>${det}
   <p class="note">權值：L1/L2＝1、1上/1下/2/外2＝1/15、3/$/5/7/8＝6/15、6＝4/15、44＝8/15、45上/下＝3/15、L9 與休假＝0。${I.est?`實際＝原站非菸累計（至 ${M}/${I.base}）＋ 之後日報「巧克力＋酒類」（估，不含其他非菸品）。`:''}單日顏色依日報；沒有日報的日子用原站累計區段比較。</p></div>`;
 }
@@ -163,7 +193,7 @@ function viewSym(){
 /* ================= 我的戰報 ================= */
 function viewMe(){
   if(!me)return `<div class="card"><p class="empty">先在上方選你的名字，<br>這頁會把五個戰報整理成你一個人的待辦。</p></div>`;
-  const p=byName[me],out=[idealCard(me)];
+  const p=byName[me],out=[idealCard(me),symCard(me)];
   // 個人業績
   const s=salesPeople.find(x=>x.name===me);
   if(s){
@@ -230,8 +260,8 @@ function viewWhisky(){
 }
 function viewPush(){
   const vouch=(it)=>Math.floor(it.qty/campaigns[it.activity].threshold);
-  const chips=`<div class="seg">${[['all','全部'],...(window.WHISKY?[['wk','🥃 酒類獎金']]:[]),...campaigns.map((c,i)=>[String(i),c.short])].map(([v,l])=>`<button data-pi="${v}" aria-pressed="${pushIdx===v}">${esc(l)}</button>`).join('')}</div>`;
-  if(pushIdx==='wk')return chips+viewWhisky();
+  const chips=`<div class="seg">${[['all','全部'],...campaigns.map((c,i)=>[String(i),c.short])].map(([v,l])=>`<button data-pi="${v}" aria-pressed="${pushIdx===v}">${esc(l)}</button>`).join('')}</div>`;
+  if(pushIdx==='wk')pushIdx='all';
   let rows,head,cols;
   if(pushIdx==='all'){
     rows=people.map(p=>({name:p.name,group:byName[p.name]?byName[p.name].group:0,qty:p.items.reduce((s,i)=>s+i.qty,0),v:p.items.reduce((s,i)=>s+vouch(i),0)}));
@@ -287,13 +317,22 @@ function viewDewars(){
 }
 
 /* ---------- 框架 ---------- */
-const ICON={"sym":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","me": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "promo": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "push": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>", "sales": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>", "king": "<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>", "dewars": "<path d=\"M8 22h8\"/><path d=\"M7 10h10\"/><path d=\"M12 15v7\"/><path d=\"M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z\"/>"};
+const ICON={"bonus":"<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>","sym":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","me": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "promo": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "push": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>", "sales": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>", "king": "<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>", "dewars": "<path d=\"M8 22h8\"/><path d=\"M7 10h10\"/><path d=\"M12 15v7\"/><path d=\"M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z\"/>"};
 const svg=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
-const TABS=[['me','我的'],['promo','每月促銷'],['push','Push'],['sales','業績'],['sym','符號'],['king','經營王'],['dewars','帝王']];
+const TABS=[['me','我的'],['sales','業績'],['promo','每月促銷'],['bonus','獎金活動']];
 const KING_ON=typeof kingData!=='undefined'&&kingData.end>=rep.from&&kingData.through<kingData.end;   // 活動已結束或非本月就隱藏
 const DEWARS_ON=typeof dewarsData!=='undefined'&&dewarsData.through>=rep.from;
-const TABS_ON=TABS.filter(([k])=>(k!=='king'||KING_ON)&&(k!=='dewars'||DEWARS_ON));
-const VIEWS={me:viewMe,sym:viewSym,promo:viewPromo,push:viewPush,sales:viewSales,king:viewKing,dewars:viewDewars};
+const TABS_ON=TABS;
+let salesSub=store.get('ssub')||'perf',bonusSub=store.get('bsub')||'push';
+function subBar(key,cur,items){return `<div class="sub">${items.map(([v,l])=>`<button data-${key}="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`}
+function viewSalesWrap(){return subBar('ssub',salesSub,[['perf','個人業績'],['sym','符號均值']])+(salesSub==='sym'?viewSym():viewSales())}
+function viewBonus(){
+  const items=[['push','Push money'],...(window.WHISKY?[['wk','酒類獎金']]:[]),...(DEWARS_ON?[['dewars','帝王']]:[]),...(KING_ON?[['king','經營王']]:[])];
+  if(!items.some(([v])=>v===bonusSub))bonusSub='push';
+  const body={push:viewPush,wk:viewWhisky,dewars:viewDewars,king:viewKing}[bonusSub]();
+  return subBar('bsub',bonusSub,items)+body;
+}
+const VIEWS={me:viewMe,sales:viewSalesWrap,promo:viewPromo,bonus:viewBonus};
 function render(){
   if(!VIEWS[tab]||!TABS_ON.some(([k])=>k===tab))tab='me';
   document.body.classList.toggle('choc',tab==='promo'&&promoKind==='choc');
@@ -320,6 +359,8 @@ document.addEventListener('click',e=>{
   else if(d.pk){promoKind=d.pk;store.set('pk',d.pk)}
   else if(d.pi){pushIdx=d.pi;store.set('pi',d.pi)}
   else if(d.sm){salesMode=d.sm;store.set('sm',d.sm)}
+  else if(d.ssub){salesSub=d.ssub;store.set('ssub',d.ssub)}
+  else if(d.bsub){bonusSub=d.bsub;store.set('bsub',d.bsub)}
   else if(d.symm){symMetric=d.symm;store.set('symm',d.symm)}
   else if(d.ks){kingSku=d.ks;store.set('ks',d.ks)}
   else return;
