@@ -18,6 +18,7 @@ const md=s=>s.slice(5).replace('-','/');
 const GN={1:'一組',2:'二組'},STORE={1:'2140',2:'2153'};
 
 /* ---------- 名單 ---------- */
+const ALIAS={'陳怡（人予）':'陳怡伃'};
 const roster=data.people.map(p=>({id:p.id,name:p.name,group:p.group}));
 const byName=Object.fromEntries(roster.map(p=>[p.name,p]));
 let me=store.get('me');if(!byName[me])me='';
@@ -40,7 +41,7 @@ function groupBtns(){const g=groupPref.v;return `<div class="grp">${[['all','兩
 function inGroup(gr){return groupPref.v==='all'||String(gr)===groupPref.v}
 function rankTable(rows,cols){ // rows:[{name,group,v,...}] 已排序
   if(!rows.length)return '<p class="empty">沒有資料</p>';
-  return `<table><thead><tr><th class="rk">#</th><th>姓名</th>${cols.map(c=>`<th class="r">${c.h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.name===me?'me':''}"><td class="rk ${i<3?'top':''}">${i+1}</td><td><span class="nm">${esc(r.name)}</span>${r.extra||''}${groupPref.v==='all'?`<span class="sm g${r.group}">${GN[r.group]}</span>`:''}</td>${cols.map(c=>`<td class="r">${c.f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr><th class="rk">#</th><th>姓名</th>${cols.map(c=>`<th class="r">${c.h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.name===me?'me':''}"><td class="rk ${i<3?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${r.extra||''}${groupPref.v==='all'?`<span class="sm g${r.group}">${GN[r.group]}</span>`:''}</td>${cols.map(c=>`<td class="r">${c.f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 
@@ -57,7 +58,7 @@ function thumbs(c,limit){
 
 /* ================= 理想業績（非菸，依點名班表符號權值） ================= */
 const W15={'L1':15,'L2':15,'1上':1,'1下':1,'2':1,'外2':1,'3':6,'$':6,'5':6,'7':6,'8':6,'6':4,'44':8,'45上':3,'45下':3};
-const ALIAS={'陳怡（人予）':'陳怡伃'};
+
 const SC=window.SCHED&&SCHED.R1&&SCHED.MONTH===M&&SCHED.YEAR===Y?SCHED:null;
 function schedOf(name){
   if(!SC)return null;const nm=ALIAS[name]||name;
@@ -286,10 +287,21 @@ function viewSales(){
   const k=salesMode,tk=k+'Target';
   const tot=salesPeople.reduce((s,p)=>s+p[k],0),tgt=salesTargets[1][k]+salesTargets[2][k];
   const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+p[k],0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)} · 預估 ${pct(proj(a),t)}</span>${bar(a,t,true)}</div><span class="tag ${a>=t?'ok':'no'}">${pct(a,t)}</span></div>`}).join('');
-  const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=k==='non'?idealOf(p.name):null;return {name:p.name,group:p.group,v:p[k],t:p[tk],id:I?I.idealNow:null,ia:I?I.actual:null}}).sort((a,b)=>{if(k!=='non'||!SC)return b.v-a.v;const r=x=>x.id?x.ia/x.id:-1;return r(b)-r(a)||b.v-a.v});
+  const nonI=k==='non'&&SC;
+  // 非菸模式：實績統一用理想計算的同一截止日（累計表＋日報），避免兩個數字日期不同
+  const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=nonI?idealOf(p.name):null;const v=I?I.actual:p[k],upto=I?I.upto:D;return {name:p.name,group:p.group,v,t:p[tk],id:I?I.idealNow:null,est:I&&I.est,pj:v/upto*monthDays}}).sort((a,b)=>{if(!nonI)return b.v-a.v;const r=x=>x.id?x.v/x.id:-1;return r(b)-r(a)||b.v-a.v});
+  const asOf=nonI?Math.max(...rows.map(r=>0),0):0;
+  const legend=`<div class="det" style="margin:0 0 10px"><div><b>怎麼看</b></div>
+   <div><span>① 月目標</span><span>已賣 ÷ 整個月的目標</span></div>
+   <div><span>　小字</span><span>照目前速度，月底大概到幾 %（估）</span></div>
+   ${nonI?`<div><span>② 比班表</span><span>已賣 ÷ 依你排的站位「到今天應該賣到」</span></div><div><span>　</span><span>100% 以上＝超前；小字＝多／少幾元</span></div>`:''}</div>`;
   return `<div class="seg">${[['total','含菸總業績'],['non','非菸業績']].map(([v,l])=>`<button data-sm="${v}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>
   <div class="card"><h2>兩組合計<small>目標 ${fmt(tgt)}</small></h2>${kpis([{l:'累計',v:fmt(tot)},{l:'達成率',v:pct(tot,tgt),c:tot>=tgt?'ok':''},{l:'月底預估',v:pct(proj(tot),tgt),c:proj(tot)>=tgt?'ok':'bad'}])}${bar(tot,tgt,true)}${grp}</div>
-  <div class="card">${groupBtns()}${rankTable(rows,[{h:'業績',f:r=>`<b>${fmt(r.v)}</b><span class="sm">目標 ${fmt(r.t)}</span>`},{h:'達成／預估',f:r=>`<span class="${r.v>=r.t?'okc':''}">${pct(r.v,r.t)}</span><span class="sm ${proj(r.v)>=r.t?'okc':'bad'}">${pct(proj(r.v),r.t)}</span>`},...(k==='non'&&SC?[{h:'理想差距',f:r=>!r.id?'<span class="sm">至今無排班</span>':`<b class="${r.ia>=r.id?'okc':'bad'}">${pct(r.ia,r.id)}</b><span class="sm">${r.ia>=r.id?'+':''}${fmt(r.ia-r.id)}</span>`}]:[])])}${k==='non'&&SC?'<p class="note">非菸模式依「實際÷理想至今」排序；理想依點名班表權值推估，原站累計之後的日子以日報「巧克力＋酒類」估算。</p>':''}</div>`;
+  <div class="card">${groupBtns()}${legend}${rankTable(rows,[
+    {h:'已賣',f:r=>`<b>${fmt(r.v)}</b><span class="sm">月目標 ${fmt(r.t)}</span>`},
+    {h:'① 月目標',f:r=>`<b class="${r.v>=r.t?'okc':''}">${pct(r.v,r.t)}</b><span class="sm ${r.pj>=r.t?'okc':'bad'}">月底約 ${pct(r.pj,r.t)}</span>`},
+    ...(nonI?[{h:'② 比班表',f:r=>!r.id?'<span class="sm">至今沒排站位</span>':`<b class="${r.v>=r.id?'okc':'bad'}">${pct(r.v,r.id)}</b><span class="sm">${r.v>=r.id?'多 ':'少 '}${fmt(Math.abs(r.v-r.id))}</span>`}]:[])])}
+  ${nonI?'<p class="note">依「② 比班表」排序。已賣＝累計表真實值，累計表之後的日子用日報「巧克力＋酒類」估算。</p>':''}</div>`;
 }
 
 /* ================= 經營王 ================= */
