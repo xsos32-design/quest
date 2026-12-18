@@ -132,7 +132,10 @@ var t=Math.floor(Date.now()/6e5);
 function load(base,i,done,fail){if(i>=FILES.length)return done();var s=document.createElement('script');s.src=base+FILES[i]+(base===SRC?'?t='+t:'');s.onload=function(){load(base,i+1,done,fail)};s.onerror=fail;document.body.appendChild(s)}
 function app(live){window.SYNC={live:live,source:SRC};
  /* 讀點名網頁班表（同網域）：R1/R2/RUNFIX/MONTH/YEAR */
- fetch('/rollcall/rollcall.html?t='+t,{cache:'no-store'}).then(function(r){return r.text()}).then(function(h){
+ (function(){var th=(typeof data!=='undefined'&&data.report&&data.report.through)||'',ym=th.slice(0,4)+th.slice(5,7);
+  /* 先讀該月存檔（rollcall_YYYYMM.html，換月後點名頁會把上個月存成這個），沒有才讀目前的點名頁 */
+  return fetch('/rollcall/rollcall_'+ym+'.html?t='+t,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).catch(function(){return fetch('/rollcall/rollcall.html?t='+t,{cache:'no-store'}).then(function(r){return r.text()})});
+ })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
  }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=15';document.body.appendChild(s)});
