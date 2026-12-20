@@ -355,16 +355,29 @@ function render(){
   const sel=$('#promoSel');if(sel)sel.onchange=()=>{promoCol=Number(sel.value);store.set('pc',promoCol);render()};
   const mine=document.querySelector('tr.me');if(mine&&tab!=='me'&&render.scroll){mine.scrollIntoView({block:'center'});render.scroll=false}
 }
-function lightbox(src,cap){
+function lightbox(list,start){
   let lb=document.getElementById('lb');
-  if(!lb){lb=document.createElement('div');lb.id='lb';lb.innerHTML='<img alt=""><p></p><span>點任意處關閉</span>';lb.onclick=()=>lb.hidden=true;document.body.appendChild(lb)}
-  lb.querySelector('img').setAttribute('src',src||'');lb.querySelector('p').textContent=(cap||'')+(src?'':'（圖鑑尚無照片）');lb.hidden=false;
+  if(!lb){lb=document.createElement('div');lb.id='lb';lb.innerHTML='<div class="lbtop"><b></b><button class="lbx" aria-label="關閉">✕</button></div><div class="lbtrack"></div><button class="lbn lbp" aria-label="上一張">‹</button><button class="lbn lbq" aria-label="下一張">›</button><span>左右滑動切換・點空白處關閉</span>';document.body.appendChild(lb);
+    const tr=lb.querySelector('.lbtrack');
+    const cur=()=>Math.round(tr.scrollLeft/tr.clientWidth);
+    const upd=()=>{lb.querySelector('.lbtop b').textContent=(cur()+1)+' / '+tr.children.length};
+    tr.addEventListener('scroll',()=>{clearTimeout(tr._t);tr._t=setTimeout(upd,60)});
+    const go=k=>{tr.scrollTo({left:(cur()+k)*tr.clientWidth,behavior:'smooth'})};
+    lb.onclick=e=>{e.stopPropagation();if(e.target.closest('.lbp'))return go(-1);if(e.target.closest('.lbq'))return go(1);if(e.target.closest('.lbx')||!e.target.closest('img,p'))lb.hidden=true};
+    document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='ArrowLeft')go(-1);else if(e.key==='ArrowRight')go(1);else if(e.key==='Escape')lb.hidden=true});
+    lb._upd=upd}
+  const tr=lb.querySelector('.lbtrack');
+  tr.innerHTML=list.map(([src,cap])=>`<div class="lbs">${src?`<img alt="" src="${esc(src)}">`:''}<p>${esc(cap||'')}${src?'':'（圖鑑尚無照片）'}</p></div>`).join('');
+  lb.classList.toggle('one',list.length<2);
+  lb.hidden=false;document.body.style.overflow='hidden';
+  new MutationObserver((m,o)=>{if(lb.hidden){document.body.style.overflow='';o.disconnect()}}).observe(lb,{attributes:true,attributeFilter:['hidden']});
+  requestAnimationFrame(()=>{tr.style.scrollBehavior='auto';tr.scrollLeft=start*tr.clientWidth;tr.style.scrollBehavior='';lb._upd()});
 }
 document.addEventListener('click',e=>{
   const tr=e.target.closest('tr[data-sym],tr[data-sp]');
   if(tr){if(tr.dataset.sym){symOpen=symOpen===tr.dataset.sym?null:tr.dataset.sym}else{symPerson=symPerson===tr.dataset.sp?null:tr.dataset.sp}render();return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if('big' in d){lightbox(d.big,d.cap);return}
+  if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap]),all.indexOf(b));return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
   if(d.cal){calSel=calSel===Number(d.cal)?null:Number(d.cal);render();return}
   if(d.tab){tab=d.tab;store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
