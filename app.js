@@ -63,7 +63,7 @@ const pD=Number(PUSH_TH.slice(8))||D;
 function dots(n,t){if(t>12)return `<div class="mini" style="width:110px"><i style="width:${clamp(n/t*100)}%"></i></div>`;let s='';for(let i=0;i<t;i++)s+=`<i class="${i<n?'on':''}"></i>`;return `<span class="dots">${s}</span>`}
 function pushRows(name){
   const rp=people.find(x=>x.name===name);if(!rp)return null;
-  return rp.items.map((it,i)=>{const c=campaigns[it.activity!=null?it.activity:i],t=c.threshold,v=Math.floor(it.qty/t),r=it.qty%t,pj=Math.floor(it.qty/pD*monthDays);return {i:it.activity!=null?it.activity:i,c,t,qty:it.qty,v,r,gap:t-r,pj}});
+  return rp.items.map((it,i)=>{const c=campaigns[it.activity!=null?it.activity:i],t=c.threshold,v=Math.floor(it.qty/t),r=it.qty%t,pj=Math.floor(it.qty/pD*monthDays/t);return {i:it.activity!=null?it.activity:i,c,t,qty:it.qty,v,r,gap:t-r,pj}});
 }
 function radarCard(name){
   const rows=pushRows(name),I=idealOf(name),out=[];
