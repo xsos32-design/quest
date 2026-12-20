@@ -56,6 +56,37 @@ function thumbs(c,limit){
 }
 
 
+
+/* ================= 獎勵雷達：我還差多少 ================= */
+const PUSH_TH=(typeof report!=='undefined'&&report.through)||rep.through;
+const pD=Number(PUSH_TH.slice(8))||D;
+function dots(n,t){if(t>12)return `<div class="mini" style="width:110px"><i style="width:${clamp(n/t*100)}%"></i></div>`;let s='';for(let i=0;i<t;i++)s+=`<i class="${i<n?'on':''}"></i>`;return `<span class="dots">${s}</span>`}
+function pushRows(name){
+  const rp=people.find(x=>x.name===name);if(!rp)return null;
+  return rp.items.map((it,i)=>{const c=campaigns[it.activity!=null?it.activity:i],t=c.threshold,v=Math.floor(it.qty/t),r=it.qty%t,pj=Math.floor(it.qty/pD*monthDays);return {i:it.activity!=null?it.activity:i,c,t,qty:it.qty,v,r,gap:t-r,pj}});
+}
+function radarCard(name){
+  const rows=pushRows(name),I=idealOf(name),out=[];
+  let html='';
+  if(rows){
+    const tv=rows.reduce((s,r)=>s+r.v,0),pj=rows.reduce((s,r)=>s+r.pj,0);
+    const near=[...rows].sort((a,b)=>a.gap/a.t-b.gap/b.t||a.gap-b.gap);
+    const top=near.slice(0,3),rest=near.slice(3);
+    const item=r=>`<div class="rr"><div class="rh"><b>${esc(r.c.short||r.c.name)}</b><span class="tag ${r.gap<=2?'ok':''}">再 ${r.gap} 個 → +NT$100</span></div><div class="rb">${dots(r.r,r.t)}<span class="sm">${r.qty} 個・已拿 ${r.v} 張・每 ${r.t} 個 1 張</span></div>${thumbs(r.c,5)}</div>`;
+    html+=`<div class="hero"><div class="hl"><span>Push money 已拿</span><b>NT$ ${fmt(tv*100)}</b><small>${tv} 張百元券・資料到 ${md(PUSH_TH)}</small></div><div class="hr"><span>照目前速度月底</span><b>約 ${pj} 張</b><small>估計，NT$ ${fmt(pj*100)}</small></div></div>
+    <h3 class="h3">最快拿到下一張</h3>${top.map(item).join('')}${rest.length?`<details><summary>其他 ${rest.length} 項活動</summary>${rest.map(item).join('')}</details>`:''}`;
+  }
+  if(I){
+    const left=I.days.filter(x=>x.d>I.upto&&x.w>0),need=Math.max(0,I.T-I.actual),nx=left[0];
+    const gap=I.actual-I.idealNow;
+    html+=`<h3 class="h3">非菸業績</h3><div class="todo"><div><span>進度</span><b class="${gap>=0?'okc':'bad'}">${gap>=0?'超前 '+fmt(gap):'落後 '+fmt(-gap)}</b></div><div><span>離整月目標</span><b>${need?'差 '+fmt(need):'<span class="okc">已達標</span>'}</b></div><div><span>剩 ${left.length} 個上班日・平均每天</span><b>${need&&left.length?fmt(need/left.length):'—'}</b></div>${nx?`<div><span>下一班 ${M}/${nx.d}（${esc(nx.code||'')}）理想</span><b>${fmt(nx.ideal)}</b></div>`:''}</div>`;
+  }
+  const items=metrics.filter(m=>m.pt>0).map(m=>{const a=val(name,m.col);return {...m,a,gap:Math.max(0,m.pt-a)}}).filter(i=>i.gap).sort((x,y)=>(y.a/y.pt)-(x.a/x.pt)).slice(0,3);
+  if(items.length)html+=`<h3 class="h3">每月促銷最接近達標</h3>${items.map(i=>`<div class="row"><div class="l"><b>${esc(shortName(i.name))}</b><span class="sm">${fmt(i.a)}／${fmt(i.pt)} ${i.unit} · ${pct(i.a,i.pt)}</span><div class="mini" style="width:120px"><i style="width:${clamp(i.a/i.pt*100)}%"></i></div></div><span class="tag no">差 ${fmt(i.gap)} ${i.unit}</span></div>`).join('')}`;
+  if(!html)return '';
+  return `<div class="card radar"><h2>我還差多少<small>${esc(ALIAS[name]||name)}</small></h2>${html}<p class="note">Push money 只算到原站資料日；「月底約幾張」用目前速度推估，不是實際。</p></div>`;
+}
+
 /* ================= 理想業績（非菸，依點名班表符號權值） ================= */
 const W15={'L1':15,'L2':15,'1上':1,'1下':1,'2':1,'外2':1,'3':6,'$':6,'5':6,'7':6,'8':6,'6':4,'44':8,'45上':3,'45下':3};
 
@@ -194,7 +225,7 @@ function viewSym(){
 /* ================= 我的戰報 ================= */
 function viewMe(){
   if(!me)return `<div class="card"><p class="empty">先在上方選你的名字，<br>這頁會把五個戰報整理成你一個人的待辦。</p></div>`;
-  const p=byName[me],out=[idealCard(me),symCard(me)];
+  const p=byName[me],out=[radarCard(me),idealCard(me),symCard(me)];
   // 個人業績
   const s=salesPeople.find(x=>x.name===me);
   if(s){
@@ -207,14 +238,6 @@ function viewMe(){
   const done=items.filter(i=>!i.gap).length;
   const left=items.filter(i=>i.gap).sort((x,y)=>(x.a/x.pt)-(y.a/y.pt));
   out.push(`<div class="card"><h2>每月促銷<small>達標 ${done}／${items.length} 項</small></h2>${left.length?left.map(i=>`<div class="row"><div class="l"><b>${esc(shortName(i.name))}</b><span class="sm">${fmt(i.a)}／${fmt(i.pt)} ${i.unit} · ${pct(i.a,i.pt)}</span><div class="mini" style="width:120px"><i style="width:${clamp(i.a/i.pt*100)}%"></i></div></div><span class="tag no">差 ${fmt(i.gap)} ${i.unit}</span></div>`).join(''):'<p class="empty okc">全部達標 🎉</p>'}${done?`<details><summary>已達標 ${done} 項</summary>${items.filter(i=>!i.gap).map(i=>`<div class="row"><div class="l"><b>${esc(shortName(i.name))}</b><span class="sm">${fmt(i.a)}／${fmt(i.pt)} ${i.unit}</span></div><span>${title(i.a,i.pt)} <span class="tag ok">${pct(i.a,i.pt)}</span></span></div>`).join('')}</details>`:''}</div>`);
-  // Push money
-  const rp=people.find(x=>x.name===me);
-  if(rp){
-    const rows=rp.items.map(it=>{const c=campaigns[it.activity],v=Math.floor(it.qty/c.threshold);return {c,qty:it.qty,v,gap:c.threshold-it.qty%c.threshold}});
-    const tv=rows.reduce((s,r)=>s+r.v,0);
-    const near=[...rows].sort((a,b)=>a.gap-b.gap);
-    out.push(`<div class="card"><h2>Push money<small>已得 ${tv} 張百元券（NT$ ${fmt(tv*100)}）</small></h2>${near.map(r=>`<div class="row"><div class="l"><b>${esc(r.c.name)}</b><span class="sm">${r.qty} PCS · 每 ${r.c.threshold} 得 1 張 · 已得 ${r.v} 張</span>${thumbs(r.c,4)}</div><span class="tag ${r.gap<=2?'ok':'no'}">再 ${r.gap} 得下一張</span></div>`).join('')}</div>`);
-  }
   // 經營王
   const kp=KING_ON&&kingData.people.find(x=>x.name===me);
   if(kp){
@@ -272,11 +295,14 @@ function viewPush(){
     const i=Number(pushIdx),c=campaigns[i];
     rows=people.map(p=>{const it=p.items[i];return {name:p.name,group:byName[p.name]?byName[p.name].group:0,qty:it.qty,v:vouch(it),gap:c.threshold-it.qty%c.threshold}});
     head=`<h2>${esc(c.name)}<small>每 ${c.threshold} PCS 得 1 張</small></h2>${thumbs(c)}<details><summary>納入品號（${c.products.length}）</summary>${c.products.map(x=>`<div class="sm">${x.code} ${esc(x.name)}${x.sold?'':'（尚無銷售）'}</div>`).join('')}</details>`;
-    cols=[{h:'PCS',f:r=>fmt(r.qty)},{h:'券',f:r=>`<b>${r.v}</b>`},{h:'下一張',f:r=>`差 ${r.gap}`}];
+    cols=[{h:'PCS',f:r=>fmt(r.qty)},{h:'券',f:r=>`<b>${r.v}</b>`},{h:'下一張',f:r=>`<span class="${r.gap<=2?'okc':''}">差 ${r.gap}</span>${dots(c.threshold-r.gap,c.threshold)}`}];
   }
+  let mine='';const mr=me&&pushRows(me);
+  if(mr){if(pushIdx==='all'){const tv=mr.reduce((s,r)=>s+r.v,0),n=[...mr].sort((a,b)=>a.gap-b.gap)[0];mine=`<div class="card mine"><div class="hero"><div class="hl"><span>${esc(ALIAS[me]||me)} 已拿</span><b>${tv} 張</b><small>NT$ ${fmt(tv*100)}</small></div><div class="hr"><span>最快下一張</span><b>${esc(n.c.short)}</b><small>再 ${n.gap} 個</small></div></div><div class="chips">${mr.map(r=>`<button data-pi="${r.i}" class="mc ${r.gap<=2?'near':''}"><b>${esc(r.c.short)}</b><span>${r.v} 張・差 ${r.gap}</span></button>`).join('')}</div></div>`}
+  else{const r=mr.find(x=>String(x.i)===pushIdx);if(r)mine=`<div class="card mine"><div class="hero"><div class="hl"><span>我的 ${esc(r.c.short)}</span><b>${r.qty} 個・${r.v} 張</b><small>NT$ ${fmt(r.v*100)}</small></div><div class="hr"><span>下一張還差</span><b class="${r.gap<=2?'okc':''}">${r.gap} 個</b><small>月底估 ${r.pj} 張</small></div></div>${dots(r.r,r.t)}</div>`}}
   const all=rows;rows=rows.filter(r=>inGroup(r.group)).sort((a,b)=>b.v-a.v||b.qty-a.qty);
   const tv=all.reduce((s,r)=>s+r.v,0),tq=all.reduce((s,r)=>s+r.qty,0);
-  return `${chips}
+  return `${chips}${mine}
   <div class="card">${head}${kpis([{l:'兩組 PCS',v:fmt(tq)},{l:'百元券合計',v:fmt(tv)+' 張'},{l:'折合',v:'NT$ '+fmt(tv*100)}])}<p class="note">活動期間 ${M}/1–${M}/${monthDays}；每達門檻得 7-ELEVEN 100 元禮券，無上限。網站為試算，實際依公司公告。</p></div>
   <div class="card">${groupBtns()}${rankTable(rows,cols)}</div>`;
 }
