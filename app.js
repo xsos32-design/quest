@@ -72,7 +72,7 @@ function radarCard(name){
     const tv=rows.reduce((s,r)=>s+r.v,0),pj=rows.reduce((s,r)=>s+r.pj,0);
     const near=[...rows].sort((a,b)=>a.gap/a.t-b.gap/b.t||a.gap-b.gap);
     const top=near.slice(0,3),rest=near.slice(3);
-    const item=r=>`<div class="rr"><div class="rh"><b>${esc(r.c.short||r.c.name)}</b><span class="tag ${r.gap<=2?'ok':''}">再 ${r.gap} 個 → +NT$100</span></div><div class="rb">${dots(r.r,r.t)}<span class="sm">${r.qty} 個・已拿 ${r.v} 張・每 ${r.t} 個 1 張</span></div>${thumbs(r.c,5)}</div>`;
+    const item=r=>`<div class="rr"><div class="rh"><button class="go" data-go="${r.i}">${esc(r.c.short||r.c.name)} <span>排名 ›</span></button><span class="tag ${r.gap<=2?'ok':''}">再 ${r.gap} 個 → +NT$100</span></div><div class="rb">${dots(r.r,r.t)}<span class="sm">${r.qty} 個・已拿 ${r.v} 張・每 ${r.t} 個 1 張</span></div>${thumbs(r.c,5)}</div>`;
     html+=`<div class="hero"><div class="hl"><span>Push money 已拿</span><b>NT$ ${fmt(tv*100)}</b><small>${tv} 張百元券・資料到 ${md(PUSH_TH)}</small></div><div class="hr"><span>照目前速度月底</span><b>約 ${pj} 張</b><small>估計，NT$ ${fmt(pj*100)}</small></div></div>
     <h3 class="h3">最快拿到下一張</h3>${top.map(item).join('')}${rest.length?`<details><summary>其他 ${rest.length} 項活動</summary>${rest.map(item).join('')}</details>`:''}`;
   }
@@ -284,7 +284,9 @@ function viewWhisky(){
 }
 function viewPush(){
   const vouch=(it)=>Math.floor(it.qty/campaigns[it.activity].threshold);
-  const chips=`<div class="seg">${[['all','全部'],...campaigns.map((c,i)=>[String(i),c.short])].map(([v,l])=>`<button data-pi="${v}" aria-pressed="${pushIdx===v}">${esc(l)}</button>`).join('')}</div>`;
+  const mr0=me&&pushRows(me),mtv=mr0?mr0.reduce((s,r)=>s+r.v,0):0;
+  const sub=v=>{if(!mr0)return '';if(v==='all')return `<small>我 ${mtv} 張</small>`;const r=mr0.find(x=>String(x.i)===v);return r?`<small class="${r.gap<=2?'okc':''}">${r.v} 張・差 ${r.gap}</small>`:''};
+  const chips=`<div class="seg pchips">${[['all','全部'],...campaigns.map((c,i)=>[String(i),c.short])].map(([v,l])=>`<button data-pi="${v}" aria-pressed="${pushIdx===v}">${esc(l)}${sub(v)}</button>`).join('')}</div>`;
   if(pushIdx==='wk')pushIdx='all';
   let rows,head,cols;
   if(pushIdx==='all'){
@@ -297,9 +299,9 @@ function viewPush(){
     head=`<h2>${esc(c.name)}<small>每 ${c.threshold} PCS 得 1 張</small></h2>${thumbs(c)}<details><summary>納入品號（${c.products.length}）</summary>${c.products.map(x=>`<div class="sm">${x.code} ${esc(x.name)}${x.sold?'':'（尚無銷售）'}</div>`).join('')}</details>`;
     cols=[{h:'PCS',f:r=>fmt(r.qty)},{h:'券',f:r=>`<b>${r.v}</b>`},{h:'下一張',f:r=>`<span class="${r.gap<=2?'okc':''}">差 ${r.gap}</span>${dots(c.threshold-r.gap,c.threshold)}`}];
   }
-  let mine='';const mr=me&&pushRows(me);
-  if(mr){if(pushIdx==='all'){const tv=mr.reduce((s,r)=>s+r.v,0),n=[...mr].sort((a,b)=>a.gap-b.gap)[0];mine=`<div class="card mine"><div class="hero"><div class="hl"><span>${esc(ALIAS[me]||me)} 已拿</span><b>${tv} 張</b><small>NT$ ${fmt(tv*100)}</small></div><div class="hr"><span>最快下一張</span><b>${esc(n.c.short)}</b><small>再 ${n.gap} 個</small></div></div><div class="chips">${mr.map(r=>`<button data-pi="${r.i}" class="mc ${r.gap<=2?'near':''}"><b>${esc(r.c.short)}</b><span>${r.v} 張・差 ${r.gap}</span></button>`).join('')}</div></div>`}
-  else{const r=mr.find(x=>String(x.i)===pushIdx);if(r)mine=`<div class="card mine"><div class="hero"><div class="hl"><span>我的 ${esc(r.c.short)}</span><b>${r.qty} 個・${r.v} 張</b><small>NT$ ${fmt(r.v*100)}</small></div><div class="hr"><span>下一張還差</span><b class="${r.gap<=2?'okc':''}">${r.gap} 個</b><small>月底估 ${r.pj} 張</small></div></div>${dots(r.r,r.t)}</div>`}}
+  let mine='';
+
+
   const all=rows;rows=rows.filter(r=>inGroup(r.group)).sort((a,b)=>b.v-a.v||b.qty-a.qty);
   const tv=all.reduce((s,r)=>s+r.v,0),tq=all.reduce((s,r)=>s+r.qty,0);
   return `${chips}${mine}
@@ -405,6 +407,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap]),all.indexOf(b));return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
+  if(d.go!=null&&'go' in d){tab='bonus';bonusSub='push';pushIdx=d.go;store.set('tab',tab);store.set('bsub',bonusSub);store.set('pi',d.go);render.scroll=true;render();return}
   if(d.cal){calSel=calSel===Number(d.cal)?null:Number(d.cal);render();return}
   if(d.tab){tab=d.tab;store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
   if(d.grp){groupPref.v=d.grp;store.set('grp',d.grp)}

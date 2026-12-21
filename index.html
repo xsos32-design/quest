@@ -118,6 +118,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);padding:6px 0}
 td .dots{display:flex;justify-content:flex-end;margin-top:3px}td .dots i{width:6px;height:6px}
 .todo{display:grid;grid-template-columns:1fr 1fr;gap:6px}.todo>div{background:var(--faint);border:1px solid var(--line);border-radius:10px;padding:8px}.todo span{display:block;font-size:11px;color:var(--mut)}.todo b{font-size:16px}
 .mine{border-color:#e6ab4d55}.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:4px}.chips::-webkit-scrollbar{display:none}.mc{flex:0 0 auto;background:var(--faint);border:1px solid var(--line);border-radius:10px;padding:6px 10px;color:var(--tx);text-align:left}.mc b{display:block;font-size:13px}.mc span{font-size:11px;color:var(--mut)}.mc.near{border-color:var(--ok)}.mc.near span{color:var(--ok)}
+.pchips button small{display:block;font-size:10.5px;font-weight:600;color:var(--mut);margin-top:1px}.pchips button[aria-pressed="true"] small{color:#fffc}.pchips button small.okc{color:var(--ok)}
+.go{background:none;border:0;padding:0;color:var(--tx);font-weight:800;font-size:15px}.go span{font-size:11px;color:var(--g2);font-weight:600}
 </style>
 </head>
 <body>
@@ -153,7 +155,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=18';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=19';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
