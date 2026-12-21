@@ -417,7 +417,7 @@ function viewDay(){
   let hist='';
   if(dayWho){const hp=byName[dayWho];const hr=opts.map(x=>{const r=dayRows(x).find(y=>y.name===dayWho);return {x,r}});
     hist=`<div class="card hist"><h2>${esc(ALIAS[dayWho]||dayWho)} 每日非菸<small>${hp?GN[hp.group]:''}・點姓名可收起</small></h2><table><thead><tr><th>日期</th><th>符號</th><th class="r">非菸</th><th class="r">當天理想</th><th class="r">達成</th></tr></thead><tbody>${hr.map(({x,r})=>`<tr><td>${x.lab}${x.kind==='snap'?'<span class="sm">推算</span>':''}</td><td>${esc(r.code)}</td><td class="r"><b>${fmt(r.non)}</b></td><td class="r">${r.ideal?fmt(r.ideal):'—'}</td><td class="r ${r.rt==null?'':r.rt>=1?'okc':'bad'}">${r.rt==null?'—':(r.rt*100).toFixed(0)+'%'}</td></tr>`).join('')}</tbody></table>
-    <p class="note">合計 ${fmt(hr.reduce((t,{r})=>t+r.non,0))}・上班 ${hr.filter(({r})=>r.non>0).length} 天</p></div>`}
+    <p class="note">逐日加總 ${fmt(hr.reduce((t,{r})=>t+r.non,0))}・有業績 ${hr.filter(({r})=>r.non>0).length} 天（日報只算巧克力＋酒，會比累計表略低；以累計表為準）</p></div>`}
   return `${chips}
   <div class="card"><h2>${o.lab} 非菸當天合計<small>${o.kind==='daily'?'日報 巧克力＋酒':'累計表相減推算（含其他非菸品）'}</small></h2>
   ${kpis([{l:(groupPref.v==='all'?'兩組':GN[groupPref.v])+'合計',v:fmt(tot)},{l:`有業績 ${work.length} 人・平均`,v:work.length?fmt(tot/work.length):'—'},mine?{l:'我',v:fmt(mine.non),c:mine.rt==null?'':mine.rt>=1?'ok':'bad'}:{l:'最高',v:work.length?fmt(Math.max(...work.map(r=>r.non))):'—'}])}
@@ -446,6 +446,7 @@ function render(){
   $('#dock').style.setProperty('--n',TABS_ON.length);$('#dock').innerHTML=TABS_ON.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}">${svg(k)}${l}</button>`).join('');
   $('#view').innerHTML=VIEWS[tab]();
   const sel=$('#promoSel');if(sel)sel.onchange=()=>{promoCol=Number(sel.value);store.set('pc',promoCol);render()};
+  const dc=document.querySelector('.dchips [aria-pressed="true"]');if(dc)dc.parentNode.scrollLeft=dc.offsetLeft-dc.parentNode.clientWidth/2+dc.offsetWidth/2;
   const dq=$('#dq');if(dq)dq.oninput=()=>{const q=dq.value.trim();document.querySelectorAll('.dtab tbody tr').forEach(tr=>{tr.hidden=q&&!tr.dataset.dw.includes(q)&&!(ALIAS[tr.dataset.dw]||'').includes(q)})};
   const mine=document.querySelector('tr.me');if(mine&&tab!=='me'&&render.scroll){mine.scrollIntoView({block:'center'});render.scroll=false}
 }
