@@ -384,9 +384,54 @@ const TABS=[['me','我的'],['sales','業績'],['promo','每月促銷'],['bonus'
 const KING_ON=typeof kingData!=='undefined'&&kingData.end>=rep.from&&kingData.through<kingData.end;   // 活動已結束或非本月就隱藏
 const DEWARS_ON=typeof dewarsData!=='undefined'&&dewarsData.through>=rep.from;
 const TABS_ON=TABS;
+
+/* ================= 每日非菸（任選已知日期，每個人當天 巧克力＋酒） ================= */
+const ymd=d=>`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+function dayOptions(){
+  const D0=window.DAILY||{},opts=[];
+  for(let d=1;d<=monthDays;d++)if(D0[ymd(d)])opts.push({k:String(d),d,from:d,lab:`${M}/${d}`,kind:'daily'});
+  // 沒日報的日子：用前後兩張累計表相減推算（含其他非菸品）
+  const S=(window.SNAPS||[]).filter(s=>s.through.slice(0,7)===rep.through.slice(0,7)).map(s=>({...s,day:Number(s.through.slice(8))}));
+  S.forEach((b,i)=>{const a=i?S[i-1]:{day:0,non:{}};const miss=[];for(let d=a.day+1;d<=b.day;d++)if(!D0[ymd(d)])miss.push(d);
+    if(!miss.length||(miss.length>1&&miss.some((x,j)=>j&&x!==miss[j-1]+1)))return;if(!i&&miss[0]===1&&miss.length>1)return;
+    opts.push({k:'s'+b.day,d:miss[miss.length-1],from:miss[0],lab:miss.length>1?`${M}/${miss[0]}–${miss[miss.length-1]}`:`${M}/${miss[0]}`,kind:'snap',a,b,range:[a.day+1,b.day]})});
+  return opts.sort((x,y)=>x.d-y.d);
+}
+let dayKey=store.get('dk')||'',daySort=store.get('ds')||'non',dayWho=null;
+function dayRows(o){
+  const D0=window.DAILY||{};
+  return roster.map(p=>{const I=idealOf(p.name),days=I?I.days:schedOf(p.name);let ch=null,lq=null,non=0,ideal=0;
+    if(o.kind==='daily'){const r=(D0[ymd(o.d)]||{})[p.name];ch=r?r[1]:0;lq=r?r[2]:0;non=ch+lq}
+    else{non=(o.b.non[p.name]||0)-(o.a.non[p.name]||0);for(let d=o.range[0];d<=o.range[1];d++){const r=(D0[ymd(d)]||{})[p.name];if(r&&D0[ymd(d)])non-=r[1]+r[2]}}
+    const cs=[];for(let d=o.from;d<=o.d;d++){const x=days&&days[d-1];if(x){cs.push(x.code||'休');ideal+=x.ideal||0}}
+    return {name:p.name,group:p.group,ch,lq,non,ideal,code:cs.join('／')||'—',rt:ideal>0?non/ideal:null}});
+}
+function viewDay(){
+  const opts=dayOptions();if(!opts.length)return '<div class="card"><p class="empty">還沒有日報資料</p></div>';
+  let o=opts.find(x=>x.k===dayKey)||opts[opts.length-1];dayKey=o.k;
+  const all=dayRows(o),rows=all.filter(r=>inGroup(r.group));
+  const srt={non:(a,b)=>b.non-a.non,rt:(a,b)=>(b.rt??-1)-(a.rt??-1),name:(a,b)=>a.name.localeCompare(b.name,'zh-Hant')}[daySort]||((a,b)=>b.non-a.non);rows.sort(srt);
+  const work=rows.filter(r=>r.non>0),tot=rows.reduce((t,r)=>t+r.non,0);
+  const mine=me&&all.find(r=>r.name===me);
+  const chips=`<div class="seg dchips">${opts.map(x=>`<button data-dk="${x.k}" aria-pressed="${x.k===o.k}">${x.lab}${x.kind==='snap'?'<small>推算</small>':''}</button>`).join('')}</div>`;
+  let hist='';
+  if(dayWho){const hp=byName[dayWho];const hr=opts.map(x=>{const r=dayRows(x).find(y=>y.name===dayWho);return {x,r}});
+    hist=`<div class="card hist"><h2>${esc(ALIAS[dayWho]||dayWho)} 每日非菸<small>${hp?GN[hp.group]:''}・點姓名可收起</small></h2><table><thead><tr><th>日期</th><th>符號</th><th class="r">非菸</th><th class="r">當天理想</th><th class="r">達成</th></tr></thead><tbody>${hr.map(({x,r})=>`<tr><td>${x.lab}${x.kind==='snap'?'<span class="sm">推算</span>':''}</td><td>${esc(r.code)}</td><td class="r"><b>${fmt(r.non)}</b></td><td class="r">${r.ideal?fmt(r.ideal):'—'}</td><td class="r ${r.rt==null?'':r.rt>=1?'okc':'bad'}">${r.rt==null?'—':(r.rt*100).toFixed(0)+'%'}</td></tr>`).join('')}</tbody></table>
+    <p class="note">合計 ${fmt(hr.reduce((t,{r})=>t+r.non,0))}・上班 ${hr.filter(({r})=>r.non>0).length} 天</p></div>`}
+  return `${chips}
+  <div class="card"><h2>${o.lab} 非菸當天合計<small>${o.kind==='daily'?'日報 巧克力＋酒':'累計表相減推算（含其他非菸品）'}</small></h2>
+  ${kpis([{l:(groupPref.v==='all'?'兩組':GN[groupPref.v])+'合計',v:fmt(tot)},{l:`有業績 ${work.length} 人・平均`,v:work.length?fmt(tot/work.length):'—'},mine?{l:'我',v:fmt(mine.non),c:mine.rt==null?'':mine.rt>=1?'ok':'bad'}:{l:'最高',v:work.length?fmt(Math.max(...work.map(r=>r.non))):'—'}])}
+  ${mine&&mine.ideal?`<p class="note">你當天 ${esc(mine.code)}・理想 ${fmt(mine.ideal)}・${mine.non>=mine.ideal?'<span class="okc">多 '+fmt(mine.non-mine.ideal)+'</span>':'<span class="bad">差 '+fmt(mine.ideal-mine.non)+'</span>'}</p>`:''}</div>
+  ${hist}
+  <div class="card">${groupBtns()}
+  <div class="dtools"><input type="search" id="dq" placeholder="搜尋姓名…" aria-label="搜尋姓名"><div class="sub sm3">${[['non','非菸高→低'],['rt','達成率'],['name','姓名']].map(([v,l])=>`<button data-ds="${v}" aria-pressed="${daySort===v}">${l}</button>`).join('')}</div></div>
+  <table class="dtab"><thead><tr><th class="rk">#</th><th>姓名</th><th>符號</th><th class="r">非菸</th><th class="r">理想・達成</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-dw="${esc(r.name)}" class="${r.name===me?'me':''} ${r.non?'':'zero'}"><td class="rk ${i<3&&daySort==='non'&&r.non?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${groupPref.v==='all'?`<span class="sm g${r.group}">${GN[r.group]}</span>`:''}</td><td class="sm">${esc(r.code)}</td><td class="r"><b>${fmt(r.non)}</b>${o.kind==='daily'?`<span class="sm" style="display:block">巧 ${fmt(r.ch)}・酒 ${fmt(r.lq)}</span>`:''}</td><td class="r">${r.ideal?`<span class="sm">${fmt(r.ideal)}</span><br><b class="${r.rt>=1?'okc':'bad'}">${(r.rt*100).toFixed(0)}%</b>`:'<span class="sm">休／L9</span>'}</td></tr>`).join('')}</tbody></table>
+  <p class="note">點任一列看那個人每天的非菸。日報只含巧克力＋酒；沒有日報的日子用前後兩張累計表相減推算，會含其他非菸品，標「推算」。理想＝依當天班表符號分配的整月非菸目標。</p></div>`;
+}
+
 let salesSub=store.get('ssub')||'perf',bonusSub=store.get('bsub')||'push';
 function subBar(key,cur,items){return `<div class="sub">${items.map(([v,l])=>`<button data-${key}="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`}
-function viewSalesWrap(){return subBar('ssub',salesSub,[['perf','個人業績'],['sym','符號均值']])+(salesSub==='sym'?viewSym():viewSales())}
+function viewSalesWrap(){return subBar('ssub',salesSub,[['perf','個人業績'],['day','每日非菸'],['sym','符號均值']])+(salesSub==='sym'?viewSym():salesSub==='day'?viewDay():viewSales())}
 function viewBonus(){
   const items=[['push','Push money'],...(window.WHISKY?[['wk','酒類獎金']]:[]),...(DEWARS_ON?[['dewars','帝王']]:[]),...(KING_ON?[['king','經營王']]:[])];
   if(!items.some(([v])=>v===bonusSub))bonusSub='push';
@@ -401,6 +446,7 @@ function render(){
   $('#dock').style.setProperty('--n',TABS_ON.length);$('#dock').innerHTML=TABS_ON.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}">${svg(k)}${l}</button>`).join('');
   $('#view').innerHTML=VIEWS[tab]();
   const sel=$('#promoSel');if(sel)sel.onchange=()=>{promoCol=Number(sel.value);store.set('pc',promoCol);render()};
+  const dq=$('#dq');if(dq)dq.oninput=()=>{const q=dq.value.trim();document.querySelectorAll('.dtab tbody tr').forEach(tr=>{tr.hidden=q&&!tr.dataset.dw.includes(q)&&!(ALIAS[tr.dataset.dw]||'').includes(q)})};
   const mine=document.querySelector('tr.me');if(mine&&tab!=='me'&&render.scroll){mine.scrollIntoView({block:'center'});render.scroll=false}
 }
 function lightbox(list,start){
@@ -422,6 +468,7 @@ function lightbox(list,start){
   requestAnimationFrame(()=>{tr.style.scrollBehavior='auto';tr.scrollLeft=start*tr.clientWidth;tr.style.scrollBehavior='';lb._upd()});
 }
 document.addEventListener('click',e=>{
+  const dw=e.target.closest('tr[data-dw]');if(dw){dayWho=dayWho===dw.dataset.dw?null:dw.dataset.dw;render();if(dayWho){const h=document.querySelector('.hist');h&&h.scrollIntoView({behavior:'smooth',block:'start'})}return}
   const tr=e.target.closest('tr[data-sym],tr[data-sp]');
   if(tr){if(tr.dataset.sym){symOpen=symOpen===tr.dataset.sym?null:tr.dataset.sym}else{symPerson=symPerson===tr.dataset.sp?null:tr.dataset.sp}render();return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -434,6 +481,8 @@ document.addEventListener('click',e=>{
   else if(d.pk){promoKind=d.pk;store.set('pk',d.pk)}
   else if(d.pi){pushIdx=d.pi;store.set('pi',d.pi)}
   else if(d.sm){salesMode=d.sm;store.set('sm',d.sm)}
+  else if(d.dk){dayKey=d.dk;store.set('dk',d.dk)}
+  else if(d.ds){daySort=d.ds;store.set('ds',d.ds)}
   else if(d.ssub){salesSub=d.ssub;store.set('ssub',d.ssub)}
   else if(d.bsub){bonusSub=d.bsub;store.set('bsub',d.bsub)}
   else if(d.symm){symMetric=d.symm;store.set('symm',d.symm)}

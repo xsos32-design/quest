@@ -133,6 +133,9 @@ td .dots{display:flex;justify-content:flex-end;margin-top:3px}td .dots i{width:6
 .cb img{width:100%;height:66px;object-fit:contain;background:#fff;border-radius:6px}.cb>b{height:66px;display:flex;align-items:center;justify-content:center;background:#fff;color:#555;border-radius:6px;font-size:11px}
 .cn{font-size:10.5px;line-height:1.25;height:2.5em;overflow:hidden}.cp{font-size:11px;font-weight:700}.cp s{color:var(--dim);font-weight:400}.cc{font-size:10px;color:var(--mut)}.cc.near{color:var(--ok)}
 .tsum{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}.tsum .pb{font-size:10.5px;padding:2px 6px}
+.dchips button{display:flex;flex-direction:column;align-items:center;line-height:1.2}.dchips small{font-size:9.5px;color:var(--amber)}
+.dtools{display:flex;gap:6px;align-items:center;margin:8px 0 4px;flex-wrap:wrap}.dtools input{flex:1 1 120px;min-width:0;background:var(--faint);border:1px solid var(--line);color:var(--tx);border-radius:9px;padding:7px 10px;font-size:14px}.dtools .sub{margin:0}
+.dtab tr[data-dw]{cursor:pointer}.dtab tr.zero td{opacity:.45}.hist{border-color:#63c1e655}
 </style>
 </head>
 <body>
@@ -151,7 +154,7 @@ td .dots{display:flex;justify-content:flex-end;margin-top:3px}td .dots i{width:6
 
 <script src="wiki-map.js?v=2"></script>
 <script src="snap.js?v=8"></script>
-<script src="daily.js?v=13"></script>
+<script src="daily.js?v=14"></script>
 <script src="whisky.js?v=1"></script>
 <script>
 /* 資料直接讀原站（script 不受跨網域限制）；原站讀不到時改用 data/ 備份 */
@@ -168,7 +171,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=21';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=22';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
