@@ -413,7 +413,13 @@ function viewDay(){
   const srt={non:(a,b)=>b.non-a.non,rt:(a,b)=>(b.rt??-1)-(a.rt??-1),name:(a,b)=>a.name.localeCompare(b.name,'zh-Hant')}[daySort]||((a,b)=>b.non-a.non);rows.sort(srt);
   const work=rows.filter(r=>r.non>0),tot=rows.reduce((t,r)=>t+r.non,0);
   const mine=me&&all.find(r=>r.name===me);
-  const chips=`<div class="seg dchips">${opts.map(x=>`<button data-dk="${x.k}" aria-pressed="${x.k===o.k}">${x.lab}${x.kind==='snap'?'<small>推算</small>':''}</button>`).join('')}</div>`;
+  const first=(new Date(Date.UTC(Y,M-1,1)).getUTCDay()+6)%7,byDay={};
+  opts.forEach(x=>{const rs=dayRows(x).filter(r=>inGroup(r.group));const t=rs.reduce((a,r)=>a+r.non,0),mm=me&&rs.find(r=>r.name===me);for(let d=x.from;d<=x.d;d++)byDay[d]={x,t,mm}});
+  let cells=['一','二','三','四','五','六','日'].map((w,i)=>`<span class="wd ${i===5?'sat':i===6?'sun':''}">${w}</span>`).join('');for(let i=0;i<first;i++)cells+='<span></span>';
+  for(let d=1;d<=monthDays;d++){const c=byDay[d];if(!c){cells+=`<button type="button" class="off fut" disabled><b>${d}</b></button>`;continue}
+    const mc=c.mm&&c.mm.ideal?(c.mm.non>=c.mm.ideal?'ok':'bad'):'';
+    cells+=`<button type="button" class="${mc}" data-dk="${c.x.k}" aria-pressed="${c.x.k===o.k}"><b>${d}</b><i>${(c.t/1e4).toFixed(c.t>=1e6?0:1)}萬</i>${c.x.kind==='snap'?'<span class="est">推算</span>':''}</button>`}
+  const chips=`<div class="card dcal"><h2>選日期<small>${groupPref.v==='all'?'格內＝兩組':'格內＝'+GN[groupPref.v]}當天非菸合計</small></h2><div class="cal">${cells}</div><div class="lg">${me?'<span style="--c:#5fd49a">我達理想</span><span style="--c:#ff8a7a">我未達</span>':''}<span>灰色＝還沒有資料</span><span>17–18 等推算日會一起選</span></div></div>`;
   let hist='';
   if(dayWho){const hp=byName[dayWho];const hr=opts.map(x=>{const r=dayRows(x).find(y=>y.name===dayWho);return {x,r}});
     hist=`<div class="card hist"><h2>${esc(ALIAS[dayWho]||dayWho)} 每日非菸<small>${hp?GN[hp.group]:''}・點姓名可收起</small></h2><table><thead><tr><th>日期</th><th>符號</th><th class="r">非菸</th><th class="r">當天理想</th><th class="r">達成</th></tr></thead><tbody>${hr.map(({x,r})=>`<tr><td>${x.lab}${x.kind==='snap'?'<span class="sm">推算</span>':''}</td><td>${esc(r.code)}</td><td class="r"><b>${fmt(r.non)}</b></td><td class="r">${r.ideal?fmt(r.ideal):'—'}</td><td class="r ${r.rt==null?'':r.rt>=1?'okc':'bad'}">${r.rt==null?'—':(r.rt*100).toFixed(0)+'%'}</td></tr>`).join('')}</tbody></table>
@@ -446,7 +452,6 @@ function render(){
   $('#dock').style.setProperty('--n',TABS_ON.length);$('#dock').innerHTML=TABS_ON.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}">${svg(k)}${l}</button>`).join('');
   $('#view').innerHTML=VIEWS[tab]();
   const sel=$('#promoSel');if(sel)sel.onchange=()=>{promoCol=Number(sel.value);store.set('pc',promoCol);render()};
-  const dc=document.querySelector('.dchips [aria-pressed="true"]');if(dc)dc.parentNode.scrollLeft=dc.offsetLeft-dc.parentNode.clientWidth/2+dc.offsetWidth/2;
   const dq=$('#dq');if(dq)dq.oninput=()=>{const q=dq.value.trim();document.querySelectorAll('.dtab tbody tr').forEach(tr=>{tr.hidden=q&&!tr.dataset.dw.includes(q)&&!(ALIAS[tr.dataset.dw]||'').includes(q)})};
   const mine=document.querySelector('tr.me');if(mine&&tab!=='me'&&render.scroll){mine.scrollIntoView({block:'center'});render.scroll=false}
 }
