@@ -137,6 +137,7 @@ td .dots{display:flex;justify-content:flex-end;margin-top:3px}td .dots i{width:6
 .dtools{display:flex;gap:6px;align-items:center;margin:8px 0 4px;flex-wrap:wrap}.dtools input{flex:1 1 120px;min-width:0;background:var(--faint);border:1px solid var(--line);color:var(--tx);border-radius:9px;padding:7px 10px;font-size:14px}.dtools .sub{margin:0}
 .dtab tr[data-dw]{cursor:pointer}.dtab tr.zero td{opacity:.45}.hist{border-color:#63c1e655}
 .cal button .est{font-size:9px;color:var(--amber)}.cal button[aria-pressed=true] .est{color:#ffe2a8}.cal button:disabled{cursor:default}
+.dcal{position:relative}.allm{position:absolute;top:10px;right:12px;border:1px solid var(--line);background:var(--surf2);color:var(--tx);border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:700}.allm[aria-pressed=true]{background:linear-gradient(160deg,#3b7bf6,#2158d8);border-color:#4f86f0;color:#fff}.dcal h2 small{display:block;margin:2px 0 0}
 </style>
 </head>
 <body>
@@ -172,7 +173,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=24';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=25';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
