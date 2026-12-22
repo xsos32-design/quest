@@ -310,15 +310,41 @@ function makeShot(name){
   x.textAlign='center';x.fillStyle='#8fd4ef';x.font=F(800,34);x.fillText('製作人 · 朱韋任',W/2,1262);x.fillStyle='#ec8b7e';x.font=F(600,26);x.fillText('請不要未經同意就轉用、散布',W/2,1304);
   return c;
 }
-function openShot(name){
-  const c=makeShot(name);c.toBlob(bl=>{if(!bl)return;const url=URL.createObjectURL(bl),fn=`戰報_${ALIAS[name]||name}_${M}-${shotData(name).upto}.png`;
+/* ================= 排名圖（一張圖分享，內容跟畫面上目前的組別、日期、排序一樣） ================= */
+let RANK=null;
+const RBTN='<div class="rbtn"><button type="button" class="cpy" data-rimg>分享排名圖</button></div>';
+function makeRank(R){
+  const n=R.rows.length,W=1080,rh=n>24?62:72,top=R.legend?300:262,H=top+n*rh+(R.foot?56:0)+120,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const F=(w,s)=>`${w} ${s}px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+  const T=(t,X,Y0,f,col,al)=>{x.font=f;x.fillStyle=col;x.textAlign=al||'left';x.fillText(t,X,Y0)};
+  const box=(X,Y0,w,h,r)=>{r=Math.min(r,w/2,h/2);x.beginPath();x.moveTo(X+r,Y0);x.arcTo(X+w,Y0,X+w,Y0+h,r);x.arcTo(X+w,Y0+h,X,Y0+h,r);x.arcTo(X,Y0+h,X,Y0,r);x.arcTo(X,Y0,X+w,Y0,r);x.closePath()};
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1d2636');g.addColorStop(1,'#0f131a');x.fillStyle=g;x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
+  let fs=58;x.font=F(800,fs);while(x.measureText(R.title).width>W-120&&fs>34)x.font=F(800,--fs);
+  T(R.title,60,98,F(800,fs),'#eaf1f8');T(R.sub,60,152,F(600,30),'#8b95a4');
+  let ly=196;if(R.legend){let lx=60;R.legend.forEach(([t,col])=>{x.fillStyle=col;box(lx,ly-20,22,22,6);x.fill();T(t,lx+30,ly,F(600,26),'#c4ccd8');lx+=30+x.measureText(t).width+34})}
+  const hasSide=R.rows.some(r=>r.s),vx=hasSide?880:W-60,bx=340,bw=(hasSide?690:850)-bx,cy=top-18;
+  T('姓名',130,cy,F(600,24),'#5a6577');T(R.vh,vx,cy,F(600,24),'#5a6577','right');if(hasSide)T(R.sh||'',W-60,cy,F(600,24),'#5a6577','right');
+  const mx=Math.max(1,...R.rows.map(r=>Math.abs(r.v)));
+  R.rows.forEach((r,i)=>{const y=top+i*rh,m=y+rh/2;
+    if(i%2===0){x.fillStyle='rgba(255,255,255,.035)';x.fillRect(40,y,W-80,rh)}
+    T(String(i+1),100,m+11,F(800,30),i<3&&!R.plain?'#e6ab4d':'#5a6577','right');
+    T(r.n,130,m+11,F(800,32),'#e8edf3');if(r.k)T(r.k,242,m+9,F(600,23),r.g===1?'#74d3a0':'#63c1e6');
+    box(bx,m-11,bw,22,11);x.fillStyle='#232c39';x.fill();
+    const w=Math.max(0,r.v)/mx*bw;if(w>1){x.save();box(bx,m-11,Math.max(w,8),22,11);x.clip();let X=bx;const sg=r.seg&&r.v>0?r.seg:[[r.v,'#e6ab4d']],sm=sg.reduce((a,q)=>a+q[0],0)||1;sg.forEach(([v,col])=>{const q=v/sm*Math.max(w,8);x.fillStyle=col;x.fillRect(X,m-11,q+1,22);X+=q});x.restore()}
+    T(r.t,vx,m+11,F(800,32),'#e8edf3','right');if(r.s)T(r.s,W-60,m+10,F(800,27),r.c||'#8b95a4','right')});
+  let fy=top+n*rh;if(R.foot){T(R.foot,60,fy+42,F(500,24),'#8b95a4');fy+=56}
+  T('製作人 · 朱韋任',W/2,fy+58,F(800,28),'#8fd4ef','center');T('請不要未經同意就轉用、散布',W/2,fy+94,F(600,22),'#ec8b7e','center');
+  return c;
+}
+function showCanvas(c,fn,ttl){c.toBlob(bl=>{if(!bl)return;const url=URL.createObjectURL(bl);
     let el=document.getElementById('shot');if(!el){el=document.createElement('div');el.id='shot';document.body.appendChild(el)}
     const file=typeof File!=='undefined'?new File([bl],fn,{type:'image/png'}):null,canShare=file&&navigator.canShare&&navigator.canShare({files:[file]});
-    el.innerHTML=`<div class="shtop"><b>我的戰報圖</b><button class="lbx" data-shx aria-label="關閉">✕</button></div><img alt="戰報圖" src="${url}"><div class="shbtn">${canShare?'<button data-shs>分享／存到相簿</button>':''}<a download="${esc(fn)}" href="${url}">下載圖片</a></div><span>手機也可以長按圖片 → 加入「照片」</span>`;
+    el.innerHTML=`<div class="shtop"><b>${esc(ttl)}</b><button class="lbx" data-shx aria-label="關閉">✕</button></div><div class="shimg"><img alt="${esc(ttl)}" src="${url}"></div><div class="shbtn">${canShare?'<button data-shs>分享／存到相簿</button>':''}<a download="${esc(fn)}" href="${url}">下載圖片</a></div><span>手機也可以長按圖片 → 加入「照片」</span>`;
     el.hidden=false;
-    el.onclick=e=>{if(e.target.closest('[data-shx]')||e.target===el){el.hidden=true;URL.revokeObjectURL(url)}else if(e.target.closest('[data-shs]')){navigator.share({files:[file],title:'個人達成戰報'}).catch(()=>{})}};
-  },'image/png');
-}
+    el.onclick=e=>{if(e.target.closest('[data-shx]')||e.target===el){el.hidden=true;URL.revokeObjectURL(url)}else if(e.target.closest('[data-shs]')){navigator.share({files:[file]}).catch(()=>{})}};
+  },'image/png')}
+function openShot(name){showCanvas(makeShot(name),`戰報_${ALIAS[name]||name}_${M}-${shotData(name).upto}.png`,'我的戰報圖')}
+const gLab=()=>groupPref.v==='all'?'一組＋二組':GN[groupPref.v]+' '+STORE[groupPref.v],nmOf=n=>ALIAS[n]||n;
 
 let FOLD=(()=>{try{return JSON.parse(store.get('fold')||'{}')}catch(e){return {}}})();
 function fold(key,html,def){if(!html)return html;html=html.trim();if(!/^<div class="card[^"]*"><h2>/.test(html))return html;const st=key in FOLD?FOLD[key]:def;
@@ -379,12 +405,13 @@ function viewPromo(){
   const hit=hasT?rows.filter(r=>r.v>=m.pt).length:0;
   if(hasT)rows.forEach(r=>r.extra=title(r.v,m.pt));
   const mv=me?val(me,m.col):0;
+  {const h=rows.filter(r=>r.v>0);RANK={fn:`${M}月促銷_${shortName(m.name)}`,title:`${M} 月促銷・${shortName(m.name)}`,sub:`${gLab()}・資料到 ${md(rep.through)}${hasT?`・每人目標 ${fmt(m.pt)} ${m.unit}・${hit} 人達標`:''}`,vh:'實績',sh:hasT?'達成率':'',rows:h.map(r=>({n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:r.v,t:fmt(r.v)+' '+m.unit,s:hasT?(r.v/m.pt*100).toFixed(0)+'%':'',c:hasT&&r.v>=m.pt?'#5fd49a':'#c4ccd8'})),foot:rows.length>h.length?`另有 ${rows.length-h.length} 人還沒有業績`:''}}
   return `<button type="button" class="back" data-pcol="0">‹ 全部${promoKind==='wine'?'酒類':'巧克力'}項目</button>
   ${m.name.includes(' / ')?`<p class="note" style="margin:0 2px 8px">包含：${esc(m.name.split(' / ').join('、'))}</p>`:''}
   <div class="card"><h2>${esc(shortName(m.name))}<small>${hasT?`每人目標 ${fmt(m.pt)} ${m.unit}`:'本月未設個人目標'}</small></h2>
   ${me&&hasT?`<p class="note" style="margin:0 2px 8px">我 ${fmt(mv)}／${fmt(m.pt)} ${m.unit}・${mv>=m.pt?'<span class="okc">已達標</span>':`<span class="bad">還差 ${fmt(m.pt-mv)} ${m.unit}</span>`}</p>`:''}
   ${ct?`${kpis([{l:'兩組累計',v:fmt(tot)},{l:'達成率',v:pct(tot,ct),c:tot>=ct?'ok':''},{l:'月底預估',v:pct(proj(tot),ct),c:proj(tot)>=ct?'ok':'bad'}])}${bar(tot,ct,true)}<p class="note">兩組目標 ${fmt(ct)} ${m.unit}${gap?` · 尚差 ${fmt(gap)}${remain?`，剩 ${remain} 天每天需 ${fmt(perDay(gap))}`:''}`:' · <span class="okc">已達標</span>'}</p>`:kpis([{l:'兩組累計',v:fmt(tot)+' '+m.unit},{l:'有銷售人數',v:data.people.filter(p=>p.values[m.col]).length+' 人'},{l:'月底預估',v:fmt(proj(tot))}])}</div>
-  <div class="card">${groupBtns()}<h2>個人排名<small>${hasT?`達標 ${hit}／${rows.length} 人`:`${rows.length} 人`}</small></h2>
+  <div class="card">${groupBtns()}${RBTN}<h2>個人排名<small>${hasT?`達標 ${hit}／${rows.length} 人`:`${rows.length} 人`}</small></h2>
   ${rankTable(rows,hasT?[{h:'實績',f:r=>`<b>${fmt(r.v)}</b>`},{h:'達成',f:r=>`<span class="${r.v>=m.pt?'okc':''}">${pct(r.v,m.pt)}</span><div class="mini ${r.v>=m.pt?'ok':''}"><i style="width:${clamp(r.v/m.pt*100)}%"></i></div>`}]:[{h:'實績',f:r=>`<b>${fmt(r.v)}</b> ${m.unit}`}])}</div>`;
 }
 
@@ -417,9 +444,10 @@ function viewPush(){
 
   const all=rows;rows=rows.filter(r=>inGroup(r.group)).sort((a,b)=>b.v-a.v||b.qty-a.qty);
   const tv=all.reduce((s,r)=>s+r.v,0),tq=all.reduce((s,r)=>s+r.qty,0);
+  {const c=pushIdx==='all'?null:campaigns[Number(pushIdx)],h=rows.filter(r=>r.qty>0);RANK={fn:`${M}月_Push_money_${c?c.short:'全部'}`,title:`${M} 月 Push money・${c?c.short:'全部活動'}`,sub:`${gLab()}・資料到 ${md(PUSH_TH)}・${fmt(h.reduce((a,r)=>a+r.qty,0))} 個・${fmt(h.reduce((a,r)=>a+r.v,0))} 張券`,vh:'百元券',sh:'個數',rows:h.map(r=>({n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:r.qty,t:r.v+' 張',s:fmt(r.qty)+' 個'})),foot:c?`每 ${c.threshold} 個得 1 張百元券`:'每個活動分開累積'}}
   return `${chips}${mine}
   <div class="card">${head}${kpis([{l:'兩組個數',v:fmt(tq)},{l:'百元券合計',v:fmt(tv)+' 張'},{l:'折合',v:'NT$ '+fmt(tv*100)}])}<p class="note">活動期間 ${M}/1–${M}/${monthDays}；每達門檻得 7-ELEVEN 100 元禮券，無上限。網站為試算，實際依公司公告。</p></div>
-  <div class="card">${groupBtns()}${rankTable(rows,cols)}</div>`;
+  <div class="card">${groupBtns()}${RBTN}${rankTable(rows,cols)}</div>`;
 }
 
 /* ================= 個人業績 ================= */
@@ -436,13 +464,15 @@ function viewSales(){
   const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=nonI?idealOf(p.name):null;const v=I?I.actual:p[k],upto=I?I.upto:D;return {name:p.name,group:p.group,v,t:p[tk],id:I?I.idealNow:null,est:I&&I.est,pj:v/upto*monthDays}}).sort((a,b)=>{if(!nonI)return b.v-a.v;const r=x=>x.id?x.v/x.id:-1;return r(b)-r(a)||b.v-a.v});
   const asOf=nonI?Math.max(...rows.map(r=>0),0):0;
   const ex=rows.find(r=>r.name===me);
+  {const up=nonI?Math.max(D,...rows.map(r=>{const I=idealOf(r.name);return I?I.upto:0})):D,sv=rows.reduce((a,r)=>a+r.v,0);
+  RANK={fn:`${M}月累計_${WD()}`,title:`${M} 月${WD()}累計排名`,sub:`${gLab()}・到 ${M}/${up}・合計 ${fmt(sv)}`,vh:'已賣',sh:nonI?'今天該到':'整月完成',rows:rows.filter(r=>r.v>0).map(r=>{const q=nonI?(r.id?r.v/r.id:null):(r.t?r.v/r.t:null);return {n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:nonI?(q||0):r.v,t:fmt(r.v),s:q==null?'—':(q*100).toFixed(0)+'%',c:q==null?'#5a6577':q>=1?'#5fd49a':nonI?'#ff8a7a':'#c4ccd8'}}),foot:nonI?'依「今天該到」排序：已賣÷照站位算到今天應該賣到的金額':'整月完成＝已賣÷整月目標'}}
   const legend=`<div class="det" style="margin:0 0 10px"><div><b>怎麼看</b></div>
    <div><span style="flex:none;font-weight:700">整月完成</span><span style="flex:1">整個月的目標，已經賣了幾成（小字：照現在的速度，月底大概到幾成，估計）</span></div>
    ${nonI?`<div><span style="flex:none;font-weight:700">今天該到</span><span style="flex:1">照你排到的站位，到今天應該賣到的錢，你賣到了沒（100% 以上＝超前，小字＝多賣／少賣幾元）</span></div>`:''}
    ${ex?`<div><span style="flex:none;font-weight:700">例：${esc(ALIAS[ex.name]||ex.name)}</span><span style="flex:1">已賣 ${fmt(ex.v)}，整月目標 ${fmt(ex.t)} → 整月完成 ${pct(ex.v,ex.t)}${nonI&&ex.id?`；站位算到今天該賣 ${fmt(ex.id)} → 今天該到 ${pct(ex.v,ex.id)}，${ex.v>=ex.id?'多賣':'少賣'} ${fmt(Math.abs(ex.v-ex.id))}`:''}</span></div>`:''}</div>`;
   return `${segM}${cal}
   <div class="card"><h2>兩組合計<small>目標 ${fmt(tgt)}</small></h2>${kpis([{l:'累計',v:fmt(tot)},{l:'達成率',v:pct(tot,tgt),c:tot>=tgt?'ok':''},{l:'月底預估',v:pct(proj(tot),tgt),c:proj(tot)>=tgt?'ok':'bad'}])}${bar(tot,tgt,true)}${grp}</div>
-  <div class="card">${groupBtns()}${legend}${rankTable(rows,[
+  <div class="card">${groupBtns()}${RBTN}${legend}${rankTable(rows,[
     {h:'已賣',f:r=>`<b>${fmt(r.v)}</b><span class="sm">目標 ${fmt(r.t)}</span>`},
     {h:'整月完成',f:r=>`<b class="${r.v>=r.t?'okc':''}">${pct(r.v,r.t)}</b><span class="sm ${r.pj>=r.t?'okc':'bad'}">月底估 ${pct(r.pj,r.t)}</span>`},
     ...(nonI?[{h:'今天該到',f:r=>!r.id?'<span class="sm">至今沒排站位</span>':`<b class="${r.v>=r.id?'okc':'bad'}">${pct(r.v,r.id)}</b><span class="sm">${r.v>=r.id?'多 ':'少 '}${fmt(Math.abs(r.v-r.id))}</span>`}]:[])])}
@@ -549,6 +579,12 @@ function viewPeriod(){
   const work=rows.filter(r=>r.non>0),tot=rows.reduce((s,r)=>s+r.non,0),mine=me&&all.find(r=>r.name===me),single=P.cov.size===1;
   const gl=groupPref.v==='all'?'兩組':GN[groupPref.v];
   window.COPYTXT=`【${labOf(f,t)} ${WD()}${single?'':'合計'}・${gl}】\n合計 ${fmt(tot)}｜${work.length} 人有業績｜平均 ${work.length?fmt(tot/work.length):'—'}\n`+[...rows].sort(S.non).filter(r=>r.non>0).slice(0,10).map((r,i)=>`${i+1}. ${ALIAS[r.name]||r.name} ${fmt(r.non)}${r.rt!=null?`（${(r.rt*100).toFixed(0)}%）`:''}`).join('\n')+`\n${isTot()?'（日報：菸＋酒＋巧克力）':`（日報：巧克力＋酒${P.est?'，含推算日':''}；括號＝當天理想達成率）`}`;
+  {const so=cfg.sort==='rt'&&isTot()?'non':cfg.sort==='delta'&&!hasPrev?'non':cfg.sort,has=rows.filter(r=>r.non>0||(so==='delta'&&prev[r.name])),off=rows.length-has.length,dl=r=>r.non-(prev[r.name]||0),det=has.every(r=>r.ch!=null);
+  RANK={fn:`${labOf(f,t)}_${WD()}`,plain:so==='name',title:`${labOf(f,t)} ${WD()}${{rt:'達成率',delta:'進步'}[so]||''}排名`,sub:`${gLab()}・合計 ${fmt(tot)}・${work.length} 人有業績・平均 ${work.length?fmt(tot/work.length):'—'}`,vh:WD(),sh:so==='delta'?'比前段':isTot()?'':'達成率',
+   legend:det&&so!=='rt'&&so!=='delta'?[...(isTot()?[['菸','#6f7d92']]:[]),['巧克力','#b69be8'],['酒','#e6ab4d']]:null,
+   rows:has.map(r=>({n:nmOf(r.name),g:r.group,k:r.code==='—'?'':r.code.length>4?'':r.code,v:so==='rt'?(r.rt||0):so==='delta'?dl(r):r.non,t:fmt(r.non),seg:det&&so!=='rt'&&so!=='delta'?[...(isTot()?[[r.non-r.ch-r.lq,'#6f7d92']]:[]),[r.ch,'#b69be8'],[r.lq,'#e6ab4d']]:null,
+     s:so==='delta'?(dl(r)>=0?'▲':'▼')+fmt(Math.abs(dl(r))):isTot()?'':r.rt!=null?(r.rt*100).toFixed(0)+'%':'不計',c:so==='delta'?(dl(r)>=0?'#5fd49a':'#ff8a7a'):r.rt==null?'#5a6577':r.rt>=1?'#5fd49a':'#ff8a7a'})),
+   foot:`${isTot()?'菸＋酒＋巧克力':P.est?'含推算日':'巧克力＋酒'}${isTot()?'':'；達成率＝已賣÷當天站位理想'}${off?`；另有 ${off} 人沒有業績`:''}`}}
   const imp=hasPrev?[...rows].filter(r=>r.non>0||prev[r.name]).map(r=>({...r,dl:r.non-(prev[r.name]||0)})).sort((a,b)=>b.dl-a.dl).slice(0,3):[];
   let hist='';
   if(dayWho){const hp=byName[dayWho],I=idealM(dayWho);const hr=PU().map(u=>{const v=PV(u)[dayWho];let id=0;const cs=[];for(let d=u.from;d<=u.to;d++){const x=I&&I.days[d-1];if(x){if(!isTot())id+=x.ideal||0;cs.push(x.code||'休')}}return {u,v,id,code:cs.join('／')}});
@@ -559,9 +595,9 @@ function viewPeriod(){
   ${mine&&mine.ideal?`<p class="note">你${single?'當天 '+esc(mine.code):'這段上 '+mine.work+' 班'}・理想 ${fmt(mine.ideal)}・${mine.non>=mine.ideal?'<span class="okc">多 '+fmt(mine.non-mine.ideal)+'</span>':'<span class="bad">差 '+fmt(mine.ideal-mine.non)+'</span>'}${hasPrev?`・比前${single?'一天':'一段'} ${(mine.non-(prev[me]||0))>=0?'<span class="okc">▲ ':'<span class="bad">▼ '}${fmt(Math.abs(mine.non-(prev[me]||0)))}</span>`:''}</p>`:''}
   ${P.part.length?`<p class="note bad">${P.part.map(u=>labOf(u.from,u.to)).join('、')} 是推算日、只選到一部分，沒算進來</p>`:''}
   ${imp.length?`<div class="imp"><b>進步最多</b><span class="sm">對比 ${labOf(pf,pt)}</span>${imp.map((r,i)=>`<span class="ip">${i+1}. ${esc(ALIAS[r.name]||r.name)} <em class="${r.dl>=0?'okc':'bad'}">${r.dl>=0?'▲':'▼'}${fmt(Math.abs(r.dl))}</em></span>`).join('')}</div>`:''}</div>
-  <button type="button" class="cpy" data-copy>複製這份排名文字（前 10 名，可貼 LINE）</button>
   ${hist}
   <div class="card">${groupBtns()}
+  <div class="rbtn"><button type="button" class="cpy" data-rimg>分享排名圖</button><button type="button" class="cpy" data-copy>複製排名文字</button></div>
   <div class="dtools"><input type="search" id="dq" placeholder="搜尋姓名…" aria-label="搜尋姓名"><div class="sub sm3">${[['non',WD()],...(isTot()?[]:[['rt','達成率']]),...(hasPrev?[['delta','進步']]:[]),['name','姓名']].map(([v,l])=>`<button data-ds="${v}" aria-pressed="${cfg.sort===v}">${l}</button>`).join('')}</div></div>
   <details class="cfg"><summary>⚙ 顯示設定</summary><div class="cfgb">${[['code',single?'符號':'上班數'],['det',isTot()?'菸／酒／巧克力明細':'巧克力／酒明細'],...(isTot()?[]:[['ideal','理想・達成']]),['delta','比前一段']].map(([k,l])=>`<button type="button" data-cfg="${k}" aria-pressed="${!!cfg[k]}">${cfg[k]?'✓ ':''}${l}</button>`).join('')}</div><p class="note">分組、排序、欄位都會記住；下次打開照這個設定。</p></details>
   <table class="dtab"><thead><tr><th class="rk">#</th><th>姓名</th>${cfg.code?`<th>${single?'符號':'班'}</th>`:''}<th class="r">${WD()}</th>${cfg.ideal&&!isTot()?'<th class="r">理想・達成</th>':''}${cfg.delta&&hasPrev?'<th class="r">比前段</th>':''}</tr></thead><tbody>${rows.map((r,i)=>{const dl=r.non-(prev[r.name]||0);return `<tr data-dw="${esc(r.name)}" class="${r.name===me?'me':''} ${r.non?'':'zero'} ${dayWho===r.name?'open':''}"><td class="rk ${i<3&&cfg.sort==='non'&&r.non?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${groupPref.v==='all'?`<span class="sm g${r.group}">${GN[r.group]}</span>`:''}</td>${cfg.code?`<td class="sm">${esc(r.code)}</td>`:''}<td class="r"><b>${fmt(r.non)}</b>${cfg.det&&r.ch!=null?`<span class="sm" style="display:block">${isTot()?`菸 ${fmt(r.non-r.ch-r.lq)}<br>`:''}巧 ${fmt(r.ch)}・酒 ${fmt(r.lq)}</span>`:''}</td>${cfg.ideal&&!isTot()?`<td class="r">${r.ideal?`<span class="sm">${fmt(r.ideal)}</span><br><b class="${r.rt>=1?'okc':'bad'}">${(r.rt*100).toFixed(0)}%</b>`:'<span class="sm">休／L9</span>'}</td>`:''}${cfg.delta&&hasPrev?`<td class="r"><b class="${dl>=0?'okc':'bad'}">${dl>=0?'▲':'▼'}${fmt(Math.abs(dl))}</b></td>`:''}</tr>`}).join('')}</tbody></table>
@@ -636,8 +672,9 @@ document.addEventListener('click',e=>{
   if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap,x.dataset.code]),all.indexOf(b));return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
   if(d.go!=null&&'go' in d){tab='bonus';bonusSub='push';pushIdx=d.go;store.set('tab',tab);store.set('bsub',bonusSub);store.set('pi',d.go);render.scroll=true;render();return}
+  if('rimg' in d){if(RANK&&RANK.rows.length)showCanvas(makeRank(RANK),`排名_${RANK.fn}.png`.replace(/[\/\s]/g,'-'),'排名圖');return}
   if('shot' in d){if(me)openShot(me);return}
-  if('copy' in d){const t=window.COPYTXT||'';const done=()=>{b.textContent='✓ 已複製';setTimeout(()=>{b.textContent='複製這份排名文字（前 10 名，可貼 LINE）'},1600)};const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();return}
+  if('copy' in d){const t=window.COPYTXT||'';const done=()=>{b.textContent='✓ 已複製';setTimeout(()=>{b.textContent='複製排名文字'},1600)};const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();return}
   if(d.cal){calSel=calSel===Number(d.cal)?null:Number(d.cal);render();return}
   if(d.pgo!=null){const c=Number(d.pgo);if(c){const m=metrics.find(x=>x.col===c);promoKind=m.kind;store.set('pk',promoKind)}promoCol=c;tab='promo';store.set('tab',tab);render();window.scrollTo(0,0);return}
   if(d.pcol!=null){promoCol=Number(d.pcol);render();window.scrollTo(0,0);return}

@@ -176,6 +176,8 @@ td.sm{display:table-cell}
 .pi{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--faint);padding:11px 2px;color:var(--tx);cursor:pointer}.pn{display:flex;justify-content:space-between;align-items:center;gap:8px}.pn b{font-size:15px}.pn em{font-style:normal;flex:none}
 .pb2{display:block;height:6px;border-radius:4px;background:#232c39;overflow:hidden;margin:7px 0 0}.pb2 i{display:block;height:100%;background:var(--acc)}.pb2.ok i{background:var(--ok)}.pm{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:12px;color:var(--mut)}
 .back{border:1px solid var(--line);background:var(--surf);color:var(--g2);border-radius:99px;padding:9px 16px;font-size:14px;font-weight:700;margin-bottom:8px}
+.rbtn{display:flex;gap:6px;margin:8px 0}.rbtn .cpy{margin:0;flex:1;background:var(--surf2)}.rbtn [data-rimg]{background:linear-gradient(160deg,#3b7bf6,#2158d8);border-color:#4f86f0;color:#fff}
+#shot .shimg{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;max-height:68vh;border-radius:14px;max-width:520px}#shot .shimg img{display:block;width:100%;max-height:none}
 </style>
 </head>
 <body>
@@ -222,7 +224,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=33';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=34';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
