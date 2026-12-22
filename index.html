@@ -170,6 +170,12 @@ details.fold>summary h2::after{content:'▸';color:var(--mut);font-size:13px;mar
 .deal{width:100%;max-width:420px;box-sizing:border-box;background:#161c26!important;border:1px solid var(--line);border-top:4px solid var(--c,#6b7280);border-radius:12px;padding:10px 12px;color:var(--tx)}
 .deal.t7{--c:#e5484d}.deal.t85{--c:#e6922e}.deal.t858{--c:#2d8cf0}.deal.t85s{--c:#3e9f6a}.deal.t8{--c:#8a63d2}.deal.tfx{--c:#c2409a}
 .deal .dh{display:block;font-size:18px;color:#fff;margin-bottom:4px;text-align:center}.dr{display:grid;grid-template-columns:88px 78px 1fr;align-items:baseline;gap:6px;padding:5px 0;border-top:1px solid var(--faint);font-size:14px}.dr em{font-style:normal;font-weight:800;color:var(--amber)}.dr b{font-size:17px}.dr i{font-style:normal;font-size:12px;color:var(--mut);text-align:right}.deal small{display:block;font-size:11.5px;color:var(--mut);margin-top:5px;line-height:1.45}
+
+td.sm{display:table-cell}
+.bl .pl{display:block;padding:1px 0}.bl .go.all{display:block;margin-top:4px;font-size:12.5px;color:var(--g2);text-decoration:none}
+.pi{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--faint);padding:11px 2px;color:var(--tx);cursor:pointer}.pn{display:flex;justify-content:space-between;align-items:center;gap:8px}.pn b{font-size:15px}.pn em{font-style:normal;flex:none}
+.pb2{display:block;height:6px;border-radius:4px;background:#232c39;overflow:hidden;margin:7px 0 0}.pb2 i{display:block;height:100%;background:var(--acc)}.pb2.ok i{background:var(--ok)}.pm{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:12px;color:var(--mut)}
+.back{border:1px solid var(--line);background:var(--surf);color:var(--g2);border-radius:99px;padding:9px 16px;font-size:14px;font-weight:700;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -216,7 +222,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=32';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=33';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
