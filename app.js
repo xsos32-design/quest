@@ -48,16 +48,29 @@ function rankTable(rows,cols){ // rows:[{name,group,v,...}] 已排序
 /* ---------- 巧克力圖鑑連結（wiki-map.js：品號前12碼 → 圖鑑） ---------- */
 /* ---------- 當月巧克力折扣（即時讀 chocolatepromo 速查頁） ---------- */
 const TCLS={T0:'t7',T1:'t85',A2:'t858',T3:'t85s',T2:'t8',FIX:'tfx'};
-const TBADGE={T0:'7折',T1:'85/75',A2:'85/8',T3:'85折',T2:'3件8折'};
+const TLINES={T0:['2件7折','3件65折'],T1:['2件85折','3件75折'],A2:['2件85折','3件8折'],T3:['2件85折'],T2:['3件8折']};
+const TBADGE=Object.fromEntries(Object.entries(TLINES).map(([k,v])=>[k,v.join('・')]));
 window.PROMO=window.PROMO||null;
 if(!window.PROMO_LOADING){window.PROMO_LOADING=1;fetch('/chocolatepromo/?t='+Date.now()).then(r=>r.text()).then(h=>{const m=h.match(/<script id="CMP" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const d=JSON.parse(m[1]);if(d.month!==M)return;const map={};[...d.new,...d.tchg,...(d.pchg||[]),...d.same].forEach(i=>{if(i.tier)map[String(i.code).slice(0,12)]=i});(d.gwponly||[]).forEach(i=>{const k=String(i.code).slice(0,12);if(!map[k])map[k]={...i,tier:null}});window.PROMO={map,TL:d.TL,sgwp:d.sgwp||[]};if(typeof render==='function')render()}).catch(()=>{})}
 const promoOf=code=>window.PROMO&&window.PROMO.map[String(code).slice(0,12)]||null;
-function pbadge(p){if(!p)return '';if(p.tier==='FIX')return `<em class="pb tfx">$${fmt(p.sale)}</em>`;if(p.tier)return `<em class="pb ${TCLS[p.tier]||''}">${TBADGE[p.tier]||p.tlabel}</em>`;return p.gwp&&p.gwp.length?'<em class="pb tgw">贈</em>':''}
+function pbadge(p){if(!window.PROMO)return '';
+  if(p&&p.tier==='FIX')return `<em class="pb tfx"><i>特價</i><i>$${fmt(p.sale)}</i></em>`;
+  if(p&&p.tier)return `<em class="pb ${TCLS[p.tier]||''}">${(TLINES[p.tier]||[p.tlabel]).map(x=>`<i>${esc(x)}</i>`).join('')}</em>`;
+  if(p&&p.gwp&&p.gwp.length)return '<em class="pb tgw"><i>滿額贈</i></em>';
+  return '<em class="pb tno"><i>無折扣</i></em>'}
+/* 放大圖下方：幾件幾折、實際付多少 */
+function dealBox(code){
+  if(!window.PROMO||!code)return '';const p=promoOf(code);
+  if(p&&p.tier==='FIX')return `<div class="deal tfx"><b class="dh">單一促銷價・買 1 件就特價</b><div class="dr"><span>1 件</span><b>$${fmt(p.sale)}</b><i>原價 $${fmt(p.price)}，省 ${fmt(p.price-p.sale)}</i></div></div>`;
+  if(p&&p.tier){const z=r=>String(Math.round(r*100)).replace(/0$/,'')+' 折',rw=(n,r)=>r?`<div class="dr"><span>${n} 件 <em>${z(r)}</em></span><b>$${fmt(p.price*n*r)}</b><i>原 $${fmt(p.price*n)}，省 ${fmt(p.price*n*(1-r))}</i></div>`:'';
+    return `<div class="deal ${TCLS[p.tier]||''}"><b class="dh">${esc((TLINES[p.tier]||[p.tlabel]).map(x=>'任 '+x.replace('件',' 件 ').replace('折',' 折')).join('、'))}</b><div class="dr"><span>1 件</span><b>$${fmt(p.price)}</b><i>沒有折扣</i></div>${rw(2,p.r2)}${rw(3,p.r3)}<small>可以跟同樣折扣的其他巧克力湊件，不限品牌。金額以同款計算，實際以結帳系統為準。</small></div>`}
+  if(p&&p.gwp&&p.gwp.length)return `<div class="deal tgw"><b class="dh">沒有件數折扣，只算滿額贈</b><small>${esc(p.gwp.join('；').replace(/（\d+）/g,''))}</small></div>`;
+  return '<div class="deal"><b class="dh">本月沒有件數折扣</b></div>'}
 const WIKI_URL='https://xsos32-design.github.io/chocolatewiki/';
 function thumbs(c,limit){
   const W=window.WIKI||{};const hits=(c.products||[]).map(x=>W[String(x.code).slice(0,12)]).filter(Boolean);
   if(!hits.length)return '';
-  const one=(w,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(w[4]||(w[3]?'thumb/'+w[0].slice(0,12)+'.webp':''))}" data-cap="${esc(w[1]+'　'+w[2])}" aria-label="${esc(w[2])}">${pbadge(promoOf(w[0]))}${w[3]?`<img src="thumb/${w[0].slice(0,12)}.webp" alt="" loading="lazy">`:`<b>${esc(w[1])}</b>`}</button>`;
+  const one=(w,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(w[4]||(w[3]?'thumb/'+w[0].slice(0,12)+'.webp':''))}" data-code="${esc(w[0])}" data-cap="${esc(w[1]+'　'+w[2])}" aria-label="${esc(w[2])}">${pbadge(promoOf(w[0]))}${w[3]?`<img src="thumb/${w[0].slice(0,12)}.webp" alt="" loading="lazy">`:`<b>${esc(w[1])}</b>`}</button>`;
   const n=limit||hits.length,more=hits.length-n;
   return `<span class="th">${hits.map((w,i)=>one(w,i>=n)).join('')}${more>0?`<button type="button" class="more" data-expand>+${more}</button>`:''}</span>`;
 }
@@ -80,9 +93,9 @@ function comboBlock(rows){
   const order=['T0','T1','A2','T2','T3','FIX'].filter(t=>by[t]);
   if(!order.length)return '';
   const card=it=>{const big=it.w?(it.w[4]||(it.w[3]?'thumb/'+it.w[0].slice(0,12)+'.webp':'')):(it.p.img||'');const sm=it.w&&it.w[3]?'thumb/'+it.w[0].slice(0,12)+'.webp':(it.p.img||'');const nm=it.p.name||it.x.name;
-    return `<button type="button" class="cb" data-big="${esc(big)}" data-cap="${esc((it.p.no||'')+'　'+nm+'　$'+fmt(it.p.price)+(it.p.sale?' → $'+fmt(it.p.sale):''))}">${sm?`<img src="${esc(sm)}" alt="" loading="lazy">`:`<b>${esc(it.p.no||'')}</b>`}<span class="cn">${esc(nm)}</span><span class="cp">${it.p.tier==='FIX'?`<s>$${fmt(it.p.price)}</s> <b>$${fmt(it.p.sale)}</b>`:'$'+fmt(it.p.price)}</span><span class="cc ${it.r.gap<=2?'near':''}">${esc(it.r.c.short)}・差${it.r.gap}</span></button>`};
+    return `<button type="button" class="cb" data-code="${esc(it.x.code)}" data-big="${esc(big)}" data-cap="${esc((it.p.no||'')+'　'+nm+'　$'+fmt(it.p.price)+(it.p.sale?' → $'+fmt(it.p.sale):''))}">${sm?`<img src="${esc(sm)}" alt="" loading="lazy">`:`<b>${esc(it.p.no||'')}</b>`}<span class="cn">${esc(nm)}</span><span class="cp">${it.p.tier==='FIX'?`<s>$${fmt(it.p.price)}</s> <b>$${fmt(it.p.sale)}</b>`:'$'+fmt(it.p.price)}</span><span class="cc ${it.r.gap<=2?'near':''}">${esc(it.r.c.short)}・差${it.r.gap}</span></button>`};
   const ex=(t,list)=>{if(t==='FIX'||list.length<1)return '';const ps=list.map(i=>i.p.price).sort((a,b)=>a-b);const p2=(ps[0]+(ps[1]||ps[0])),r2=list[0].p.r2,r3=list[0].p.r3;let s='';if(r2)s+=`例：買 2 件（$${fmt(p2)}）→ <b>$${fmt(p2*r2)}</b>，省 ${fmt(p2*(1-r2))}`;if(r3){const p3=p2+(ps[2]||ps[ps.length-1]);s+=`；3 件（$${fmt(p3)}）→ <b>$${fmt(p3*r3)}</b>，省 ${fmt(p3*(1-r3))}`}return s?`<p class="cx">${s}</p>`:''};
-  return `<details class="combo"><summary><b>搭配就有折扣</b>${order.map(t=>`<span class="pb ${TCLS[t]}">${t==='FIX'?'特價':TBADGE[t]} ${by[t].length}</span>`).join('')}</summary><p class="note" style="margin-top:4px">同一個顏色可跨品牌、跨活動混搭；不同顏色不能互湊</p>`+order.map(t=>{const list=by[t];const camps=[...new Set(list.map(i=>i.r.c.short))];return `<div class="cg ${TCLS[t]}"><div class="cgh"><b>${esc(window.PROMO.TL[t]||t)}</b><span>${list.length} 項・${camps.map(esc).join('＋')}</span></div>${ex(t,list)}<div class="cl">${list.sort((a,b)=>a.r.gap-b.r.gap).map(card).join('')}</div></div>`}).join('')+(none.length?`<p class="note">Push 活動裡另有 ${none.length} 項本月沒有件數折扣${none.some(i=>i.p&&i.p.gwp&&i.p.gwp.length)?'（部分只吃滿額贈）':''}。</p>`:'')+((window.PROMO.sgwp||[]).length?`<details><summary>滿額贈（可累送）</summary>${window.PROMO.sgwp.map(g=>`<div class="sm" style="padding:4px 0">${esc(g.brands.join('／'))}：${esc(g.text.replace(/（\d+）/g,''))}</div>`).join('')}</details>`:'')+'</details>';
+  return `<details class="combo"><summary><b>搭配就有折扣</b>${order.map(t=>`<span class="pb ${TCLS[t]}">${t==='FIX'?'單件特價':TBADGE[t]}（${by[t].length} 項）</span>`).join('')}</summary><p class="note" style="margin-top:4px">同一個顏色可跨品牌、跨活動混搭；不同顏色不能互湊</p>`+order.map(t=>{const list=by[t];const camps=[...new Set(list.map(i=>i.r.c.short))];return `<div class="cg ${TCLS[t]}"><div class="cgh"><b>${esc(window.PROMO.TL[t]||t)}</b><span>${list.length} 項・${camps.map(esc).join('＋')}</span></div>${ex(t,list)}<div class="cl">${list.sort((a,b)=>a.r.gap-b.r.gap).map(card).join('')}</div></div>`}).join('')+(none.length?`<p class="note">Push 活動裡另有 ${none.length} 項本月沒有件數折扣${none.some(i=>i.p&&i.p.gwp&&i.p.gwp.length)?'（部分只吃滿額贈）':''}。</p>`:'')+((window.PROMO.sgwp||[]).length?`<details><summary>滿額贈（可累送）</summary>${window.PROMO.sgwp.map(g=>`<div class="sm" style="padding:4px 0">${esc(g.brands.join('／'))}：${esc(g.text.replace(/（\d+）/g,''))}</div>`).join('')}</details>`:'')+'</details>';
 }
 function radarCard(name){
   const rows=pushRows(name),I=idealOf(name),out=[];
@@ -589,11 +602,11 @@ function lightbox(list,start){
     const upd=()=>{lb.querySelector('.lbtop b').textContent=(cur()+1)+' / '+tr.children.length};
     tr.addEventListener('scroll',()=>{clearTimeout(tr._t);tr._t=setTimeout(upd,60)});
     const go=k=>{tr.scrollTo({left:(cur()+k)*tr.clientWidth,behavior:'smooth'})};
-    lb.onclick=e=>{e.stopPropagation();if(e.target.closest('.lbp'))return go(-1);if(e.target.closest('.lbq'))return go(1);if(e.target.closest('.lbx')||!e.target.closest('img,p'))lb.hidden=true};
+    lb.onclick=e=>{e.stopPropagation();if(e.target.closest('.lbp'))return go(-1);if(e.target.closest('.lbq'))return go(1);if(e.target.closest('.lbx')||!e.target.closest('img,p,.deal'))lb.hidden=true};
     document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='ArrowLeft')go(-1);else if(e.key==='ArrowRight')go(1);else if(e.key==='Escape')lb.hidden=true});
     lb._upd=upd}
   const tr=lb.querySelector('.lbtrack');
-  tr.innerHTML=list.map(([src,cap])=>`<div class="lbs">${src?`<img alt="" src="${esc(src)}">`:''}<p>${esc(cap||'')}${src?'':'（圖鑑尚無照片）'}</p></div>`).join('');
+  tr.innerHTML=list.map(([src,cap,code])=>`<div class="lbs">${src?`<img alt="" src="${esc(src)}">`:''}<p>${esc(cap||'')}${src?'':'（圖鑑尚無照片）'}</p>${dealBox(code)}</div>`).join('');
   lb.classList.toggle('one',list.length<2);
   lb.hidden=false;document.body.style.overflow='hidden';
   new MutationObserver((m,o)=>{if(lb.hidden){document.body.style.overflow='';o.disconnect()}}).observe(lb,{attributes:true,attributeFilter:['hidden']});
@@ -604,7 +617,7 @@ document.addEventListener('click',e=>{
   const tr=e.target.closest('tr[data-sym],tr[data-sp]');
   if(tr){if(tr.dataset.sym){symOpen=symOpen===tr.dataset.sym?null:tr.dataset.sym}else{symPerson=symPerson===tr.dataset.sp?null:tr.dataset.sp}render();return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap]),all.indexOf(b));return}
+  if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap,x.dataset.code]),all.indexOf(b));return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
   if(d.go!=null&&'go' in d){tab='bonus';bonusSub='push';pushIdx=d.go;store.set('tab',tab);store.set('bsub',bonusSub);store.set('pi',d.go);render.scroll=true;render();return}
   if('shot' in d){if(me)openShot(me);return}
