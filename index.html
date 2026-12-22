@@ -186,6 +186,17 @@ details.fold>summary h2::after{content:'▸';color:var(--mut);font-size:13px;mar
 </main>
 <nav class="dock" aria-label="頁面"><div id="dock"></div></nav>
 
+<script>
+/* 開著或從背景切回來時檢查有沒有新版，有就自動重新載入（避免手機一直停在舊資料） */
+(function(){
+var sig=function(h){var m={};(h.match(/(?:app|daily|snap|whisky|wiki-map)\.js\?v=\d+/g)||[]).forEach(function(x){m[x]=1});return Object.keys(m).sort().join()},mine='',last=0;
+function chk(){if(Date.now()-last<6e4)return;last=Date.now();if(!mine)mine=sig(document.documentElement.outerHTML);
+ fetch(location.pathname+'?c='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var n=sig(h);if(!n||!mine||n===mine)return;
+  try{if(sessionStorage.getItem('rl')===n)return;sessionStorage.setItem('rl',n)}catch(e){return}
+  location.replace(location.pathname+'?u='+Date.now())}).catch(function(){})}
+window.addEventListener('load',chk);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()});window.addEventListener('pageshow',function(e){if(e.persisted)chk()});
+})();
+</script>
 <script src="wiki-map.js?v=2"></script>
 <script src="snap.js?v=8"></script>
 <script src="daily.js?v=15"></script>
@@ -205,7 +216,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=31';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=32';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();

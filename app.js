@@ -418,7 +418,7 @@ function viewSales(){
   const k=salesMode,tk=k+'Target';
   const segM=`<div class="seg">${[['total','含菸總業績'],['non','非菸業績']].map(([v,l])=>`<button data-sm="${v}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>`;
   let cal='';
-  if(k==='non'&&units().length){if(!SEL.m&&(SEL.f<1||SEL.t>monthDays||SEL.f>SEL.t))SEL={m:1};cal=calCard();if(!SEL.m)return segM+cal+viewPeriod()}
+  if(PU().length){if(k==='total'&&!SEL.m&&!PU().some(u=>u.from>=SEL.f&&u.to<=SEL.t))SEL=quick('last');if(!SEL.m&&(SEL.f<1||SEL.t>monthDays||SEL.f>SEL.t))SEL={m:1};cal=calCard();if(!SEL.m)return segM+cal+viewPeriod()}
   const tot=salesPeople.reduce((s,p)=>s+p[k],0),tgt=salesTargets[1][k]+salesTargets[2][k];
   const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+p[k],0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)} · 預估 ${pct(proj(a),t)}</span>${bar(a,t,true)}</div><span class="tag ${a>=t?'ok':'no'}">${pct(a,t)}</span></div>`}).join('');
   const nonI=k==='non'&&SC;
@@ -485,42 +485,49 @@ function units(){return memo('units',()=>{
   return u.sort((x,y)=>x.from-y.from);
 })}
 function unitVals(u){return memo('u'+u.k,()=>{const D0=window.DAILY||{},out={};
-  roster.forEach(p=>{if(u.kind==='daily'){const r=(D0[ymd(u.from)]||{})[p.name];out[p.name]={ch:r?r[1]:0,lq:r?r[2]:0,non:r?r[1]+r[2]:0}}
+  roster.forEach(p=>{if(u.kind==='daily'){const r=(D0[ymd(u.from)]||{})[p.name];out[p.name]={ch:r?r[1]:0,lq:r?r[2]:0,non:r?r[1]+r[2]:0,tot:r?r[0]:0}}
     else{let n=(u.b.non[p.name]||0)-(u.a.non[p.name]||0);for(let d=u.range[0];d<=u.range[1];d++){const r=(D0[ymd(d)]||{})[p.name];if(r)n-=r[1]+r[2]}out[p.name]={ch:null,lq:null,non:n}}});
   return out})}
 const idealM=n=>idealOf(n);
+// 含菸模式：只有日報有含菸總額；推算日（累計表相減）沒有，不列入
+const isTot=()=>salesMode==='total',PU=()=>isTot()?units().filter(u=>u.kind==='daily'):units();
+const PV=u=>isTot()?memo('t'+u.k,()=>Object.fromEntries(Object.entries(unitVals(u)).map(([n,v])=>[n,{...v,non:v.tot}]))):unitVals(u);
+const WD=()=>isTot()?'含菸':'非菸';
 const labOf=(f,t)=>f===t?`${M}/${f}`:`${M}/${f}–${t}`;
-function periodRows(f,t){return memo(`p${f}-${t}`,()=>{
-  const us=units().filter(u=>u.from>=f&&u.to<=t),part=units().filter(u=>!(u.from>=f&&u.to<=t)&&u.to>=f&&u.from<=t);
+function periodRows(f,t){return memo(`p${salesMode}${f}-${t}`,()=>{
+  const us=PU().filter(u=>u.from>=f&&u.to<=t),part=PU().filter(u=>!(u.from>=f&&u.to<=t)&&u.to>=f&&u.from<=t);
   const cov=new Set();us.forEach(u=>{for(let d=u.from;d<=u.to;d++)cov.add(d)});
   const rows=roster.map(p=>{const I=idealM(p.name),days=I?I.days:schedOf(p.name);let ch=0,lq=0,non=0,det=true,ideal=0,work=0;const cs=[];
-    us.forEach(u=>{const v=unitVals(u)[p.name];non+=v.non;if(v.ch==null)det=false;else{ch+=v.ch;lq+=v.lq}});
-    for(const d of cov){const x=days&&days[d-1];if(x){ideal+=x.ideal||0;if(x.w>0)work++;cs.push(x.code||'休')}}
+    us.forEach(u=>{const v=PV(u)[p.name];non+=v.non;if(v.ch==null)det=false;else{ch+=v.ch;lq+=v.lq}});
+    for(const d of cov){const x=days&&days[d-1];if(x){if(!isTot())ideal+=x.ideal||0;if(x.w>0)work++;cs.push(x.code||'休')}}
     return {name:p.name,group:p.group,ch:det?ch:null,lq:det?lq:null,non,ideal,work,code:cov.size===1?cs[0]||'—':(cs.length?`${work} 班`:'—'),rt:ideal>0?non/ideal:null}});
   return {rows,us,part,cov,est:us.some(u=>u.kind==='snap')};
 })}
 // 選取狀態
 const cfg=(()=>{let c={};try{c=JSON.parse(store.get('cfg')||'{}')}catch(e){}return Object.assign({code:1,det:1,ideal:1,delta:1,sort:'non'},c)})();
 const saveCfg=()=>store.set('cfg',JSON.stringify(cfg));
-let SEL=(()=>{try{const s=JSON.parse(store.get('sel')||'null');if(s&&s.f)return s}catch(e){}return {m:1}})(),rangeMode=false,rangeStart=null,dayWho=null;
-const saveSel=()=>store.set('sel',JSON.stringify(SEL));
-const lastDay=()=>{const u=units();return u.length?u[u.length-1].to:D};
+let SEL={m:1},rangeMode=false,rangeStart=null,dayWho=null;
+const YM=Y+'-'+M,saveSel=q=>store.set('sel2',JSON.stringify({...SEL,q:q||'',ym:YM}));
+const lastDay=()=>{const u=PU();return u.length?u[u.length-1].to:D};
 function quick(q){const L=lastDay(),dow=(new Date(Date.UTC(Y,M-1,L)).getUTCDay()+6)%7,mon=L-dow;
   if(q==='m')return {m:1};if(q==='last')return {f:L,t:L};if(q==='wk')return {f:Math.max(1,mon),t:L};if(q==='pwk')return {f:Math.max(1,mon-7),t:mon-1};if(q==='7')return {f:Math.max(1,L-6),t:L}}
+(()=>{const u=units();if(!u.length)return;const key=YM+'-'+u[u.length-1].to;
+  if(store.get('seen')!==key){store.set('seen',key);SEL=quick('last');saveSel('last');return}
+  try{const s=JSON.parse(store.get('sel2')||'null');if(s&&s.ym===YM)SEL=s.q?quick(s.q):s.f?{f:s.f,t:s.t}:{m:1}}catch(e){}})();
 function calCard(){
-  const first=(new Date(Date.UTC(Y,M-1,1)).getUTCDay()+6)%7,uOf={};units().forEach(u=>{for(let d=u.from;d<=u.to;d++)uOf[d]=u});
+  const first=(new Date(Date.UTC(Y,M-1,1)).getUTCDay()+6)%7,uOf={};PU().forEach(u=>{for(let d=u.from;d<=u.to;d++)uOf[d]=u});
   const inSel=d=>!SEL.m&&d>=SEL.f&&d<=SEL.t;
   let cells=['一','二','三','四','五','六','日'].map((w,i)=>`<span class="wd ${i===5?'sat':i===6?'sun':''}">${w}</span>`).join('');for(let i=0;i<first;i++)cells+='<span></span>';
   for(let d=1;d<=monthDays;d++){const u=uOf[d];if(!u){cells+=`<button type="button" class="off fut" disabled><b>${d}</b></button>`;continue}
-    const rs=unitVals(u),t=roster.filter(p=>inGroup(p.group)).reduce((a,p)=>a+rs[p.name].non,0);
-    let mc='';if(me&&rs[me]){const I=idealM(me),x=I&&I.days[d-1];let id=0;if(I)for(let k=u.from;k<=u.to;k++)id+=I.days[k-1].ideal||0;if(id>0)mc=rs[me].non>=id?'ok':'bad'}
+    const rs=PV(u),t=roster.filter(p=>inGroup(p.group)).reduce((a,p)=>a+rs[p.name].non,0);
+    let mc='';if(me&&rs[me]&&!isTot()){const I=idealM(me),x=I&&I.days[d-1];let id=0;if(I)for(let k=u.from;k<=u.to;k++)id+=I.days[k-1].ideal||0;if(id>0)mc=rs[me].non>=id?'ok':'bad'}
     const sel=inSel(d),edge=sel&&(d===SEL.f||d===SEL.t);
     cells+=`<button type="button" class="${mc}${sel?' insel':''}${rangeStart===d?' rs':''}" data-cd="${d}" aria-pressed="${edge&&SEL.f===SEL.t||(edge&&!rangeMode)}"><b>${d}</b><i>${(t/1e4).toFixed(t>=1e6?0:1)}萬</i>${u.kind==='snap'?'<span class="est">推算</span>':''}</button>`}
   const q=[['m','整月累計'],['last','最新一天'],['wk','本週'],['pwk','上週'],['7','近 7 天']];
   const cur=SEL.m?'m':q.map(([k])=>k).find(k=>{const s=quick(k);return !s.m&&s.f===SEL.f&&s.t===SEL.t})||'';
   return `<div class="card dcal"><div class="qr">${q.map(([k,l])=>`<button type="button" data-qr="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</div>
   <div class="calhead"><b>${SEL.m?'整月累計':labOf(SEL.f,SEL.t)}</b><button type="button" class="rmode" data-rm aria-pressed="${rangeMode}">${rangeMode?(rangeStart?'再點結束日':'點開始日'):'選區間'}</button></div>
-  <div class="cal sm2">${cells}</div><div class="lg">${me?'<span style="--c:#5fd49a">我達理想</span><span style="--c:#ff8a7a">我未達</span>':''}<span>格內＝${groupPref.v==='all'?'兩組':GN[groupPref.v]}當天非菸</span></div></div>`;
+  <div class="cal sm2">${cells}</div><div class="lg">${me&&!isTot()?'<span style="--c:#5fd49a">我達理想</span><span style="--c:#ff8a7a">我未達</span>':''}<span>格內＝${groupPref.v==='all'?'兩組':GN[groupPref.v]}當天${WD()}</span>${isTot()?'<span>灰色＝沒有日報，無法列含菸</span>':''}</div></div>`;
 }
 function viewPeriod(){
   const f=SEL.f,t=SEL.t,P=periodRows(f,t),len=t-f+1;
@@ -531,13 +538,13 @@ function viewPeriod(){
   rows.sort(S[cfg.sort]||S.non);
   const work=rows.filter(r=>r.non>0),tot=rows.reduce((s,r)=>s+r.non,0),mine=me&&all.find(r=>r.name===me),single=P.cov.size===1;
   const gl=groupPref.v==='all'?'兩組':GN[groupPref.v];
-  window.COPYTXT=`【${labOf(f,t)} 非菸${single?'':'合計'}・${gl}】\n合計 ${fmt(tot)}｜${work.length} 人有業績｜平均 ${work.length?fmt(tot/work.length):'—'}\n`+[...rows].sort(S.non).filter(r=>r.non>0).slice(0,10).map((r,i)=>`${i+1}. ${ALIAS[r.name]||r.name} ${fmt(r.non)}${r.rt!=null?`（${(r.rt*100).toFixed(0)}%）`:''}`).join('\n')+`\n（日報：巧克力＋酒${P.est?'，含推算日':''}；括號＝當天理想達成率）`;
+  window.COPYTXT=`【${labOf(f,t)} ${WD()}${single?'':'合計'}・${gl}】\n合計 ${fmt(tot)}｜${work.length} 人有業績｜平均 ${work.length?fmt(tot/work.length):'—'}\n`+[...rows].sort(S.non).filter(r=>r.non>0).slice(0,10).map((r,i)=>`${i+1}. ${ALIAS[r.name]||r.name} ${fmt(r.non)}${r.rt!=null?`（${(r.rt*100).toFixed(0)}%）`:''}`).join('\n')+`\n${isTot()?'（日報：菸＋酒＋巧克力）':`（日報：巧克力＋酒${P.est?'，含推算日':''}；括號＝當天理想達成率）`}`;
   const imp=hasPrev?[...rows].filter(r=>r.non>0||prev[r.name]).map(r=>({...r,dl:r.non-(prev[r.name]||0)})).sort((a,b)=>b.dl-a.dl).slice(0,3):[];
   let hist='';
-  if(dayWho){const hp=byName[dayWho],I=idealM(dayWho);const hr=units().map(u=>{const v=unitVals(u)[dayWho];let id=0;const cs=[];for(let d=u.from;d<=u.to;d++){const x=I&&I.days[d-1];if(x){id+=x.ideal||0;cs.push(x.code||'休')}}return {u,v,id,code:cs.join('／')}});
-    hist=`<div class="card hist"><h2>${esc(ALIAS[dayWho]||dayWho)} 每日非菸<small>${hp?GN[hp.group]:''}・再點一次姓名收起</small></h2><table><thead><tr><th>日期</th><th>符號</th><th class="r">非菸</th><th class="r">理想</th><th class="r">達成</th></tr></thead><tbody>${hr.map(({u,v,id,code})=>`<tr class="${u.from>=f&&u.to<=t?'insel':''}"><td>${labOf(u.from,u.to)}${u.kind==='snap'?'<span class="sm">推算</span>':''}</td><td>${esc(code)}</td><td class="r"><b>${fmt(v.non)}</b></td><td class="r">${id?fmt(id):'—'}</td><td class="r ${!id?'':v.non>=id?'okc':'bad'}">${id?(v.non/id*100).toFixed(0)+'%':'—'}</td></tr>`).join('')}</tbody></table><p class="note">藍底＝目前選的日期範圍。日報只算巧克力＋酒，整月以累計表為準。</p></div>`}
+  if(dayWho){const hp=byName[dayWho],I=idealM(dayWho);const hr=PU().map(u=>{const v=PV(u)[dayWho];let id=0;const cs=[];for(let d=u.from;d<=u.to;d++){const x=I&&I.days[d-1];if(x){if(!isTot())id+=x.ideal||0;cs.push(x.code||'休')}}return {u,v,id,code:cs.join('／')}});
+    hist=`<div class="card hist"><h2>${esc(ALIAS[dayWho]||dayWho)} 每日${WD()}<small>${hp?GN[hp.group]:''}・再點一次姓名收起</small></h2><table><thead><tr><th>日期</th><th>符號</th><th class="r">${WD()}</th>${isTot()?'<th class="r">其中非菸</th>':'<th class="r">理想</th><th class="r">達成</th>'}</tr></thead><tbody>${hr.map(({u,v,id,code})=>`<tr class="${u.from>=f&&u.to<=t?'insel':''}"><td>${labOf(u.from,u.to)}${u.kind==='snap'?'<span class="sm">推算</span>':''}</td><td>${esc(code)}</td><td class="r"><b>${fmt(v.non)}</b></td>${isTot()?`<td class="r">${fmt(v.ch+v.lq)}</td>`:`<td class="r">${id?fmt(id):'—'}</td><td class="r ${!id?'':v.non>=id?'okc':'bad'}">${id?(v.non/id*100).toFixed(0)+'%':'—'}</td>`}</tr>`).join('')}</tbody></table><p class="note">藍底＝目前選的日期範圍。${isTot()?'':'日報只算巧克力＋酒，'}整月以累計表為準。</p></div>`}
   const cols=[];
-  return `<div class="card"><h2>${labOf(f,t)} 非菸${single?'當天':''}合計<small>${P.est?'含推算日':'日報 巧克力＋酒'}${single?'':`・${P.cov.size} 天`}</small></h2>
+  return `<div class="card"><h2>${labOf(f,t)} ${WD()}${single?'當天':''}合計<small>${P.est?'含推算日':isTot()?'日報 菸＋酒＋巧克力':'日報 巧克力＋酒'}${single?'':`・${P.cov.size} 天`}</small></h2>
   ${kpis([{l:gl+'合計',v:fmt(tot)},{l:`有業績 ${work.length} 人・平均`,v:work.length?fmt(tot/work.length):'—'},mine?{l:'我',v:fmt(mine.non),c:mine.rt==null?'':mine.rt>=1?'ok':'bad'}:{l:'最高',v:work.length?fmt(Math.max(...work.map(r=>r.non))):'—'}])}
   ${mine&&mine.ideal?`<p class="note">你${single?'當天 '+esc(mine.code):'這段上 '+mine.work+' 班'}・理想 ${fmt(mine.ideal)}・${mine.non>=mine.ideal?'<span class="okc">多 '+fmt(mine.non-mine.ideal)+'</span>':'<span class="bad">差 '+fmt(mine.ideal-mine.non)+'</span>'}${hasPrev?`・比前${single?'一天':'一段'} ${(mine.non-(prev[me]||0))>=0?'<span class="okc">▲ ':'<span class="bad">▼ '}${fmt(Math.abs(mine.non-(prev[me]||0)))}</span>`:''}</p>`:''}
   ${P.part.length?`<p class="note bad">${P.part.map(u=>labOf(u.from,u.to)).join('、')} 是推算日、只選到一部分，沒算進來</p>`:''}
@@ -545,10 +552,10 @@ function viewPeriod(){
   <button type="button" class="cpy" data-copy>複製這份排名文字（前 10 名，可貼 LINE）</button>
   ${hist}
   <div class="card">${groupBtns()}
-  <div class="dtools"><input type="search" id="dq" placeholder="搜尋姓名…" aria-label="搜尋姓名"><div class="sub sm3">${[['non','非菸'],['rt','達成率'],...(hasPrev?[['delta','進步']]:[]),['name','姓名']].map(([v,l])=>`<button data-ds="${v}" aria-pressed="${cfg.sort===v}">${l}</button>`).join('')}</div></div>
-  <details class="cfg"><summary>⚙ 顯示設定</summary><div class="cfgb">${[['code',single?'符號':'上班數'],['det','巧克力／酒明細'],['ideal','理想・達成'],['delta','比前一段']].map(([k,l])=>`<button type="button" data-cfg="${k}" aria-pressed="${!!cfg[k]}">${cfg[k]?'✓ ':''}${l}</button>`).join('')}</div><p class="note">分組、排序、欄位都會記住；下次打開照這個設定。</p></details>
-  <table class="dtab"><thead><tr><th class="rk">#</th><th>姓名</th>${cfg.code?`<th>${single?'符號':'班'}</th>`:''}<th class="r">非菸</th>${cfg.ideal?'<th class="r">理想・達成</th>':''}${cfg.delta&&hasPrev?'<th class="r">比前段</th>':''}</tr></thead><tbody>${rows.map((r,i)=>{const dl=r.non-(prev[r.name]||0);return `<tr data-dw="${esc(r.name)}" class="${r.name===me?'me':''} ${r.non?'':'zero'} ${dayWho===r.name?'open':''}"><td class="rk ${i<3&&cfg.sort==='non'&&r.non?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${groupPref.v==='all'?`<span class="sm g${r.group}">${GN[r.group]}</span>`:''}</td>${cfg.code?`<td class="sm">${esc(r.code)}</td>`:''}<td class="r"><b>${fmt(r.non)}</b>${cfg.det&&r.ch!=null?`<span class="sm" style="display:block">巧 ${fmt(r.ch)}・酒 ${fmt(r.lq)}</span>`:''}</td>${cfg.ideal?`<td class="r">${r.ideal?`<span class="sm">${fmt(r.ideal)}</span><br><b class="${r.rt>=1?'okc':'bad'}">${(r.rt*100).toFixed(0)}%</b>`:'<span class="sm">休／L9</span>'}</td>`:''}${cfg.delta&&hasPrev?`<td class="r"><b class="${dl>=0?'okc':'bad'}">${dl>=0?'▲':'▼'}${fmt(Math.abs(dl))}</b></td>`:''}</tr>`}).join('')}</tbody></table>
-  <p class="note">點任一列看那個人每天的非菸。日報只含巧克力＋酒；標「推算」的日子用前後兩張累計表相減（含其他非菸品）。「比前段」＝跟前面同樣天數比較。</p></div>`;
+  <div class="dtools"><input type="search" id="dq" placeholder="搜尋姓名…" aria-label="搜尋姓名"><div class="sub sm3">${[['non',WD()],...(isTot()?[]:[['rt','達成率']]),...(hasPrev?[['delta','進步']]:[]),['name','姓名']].map(([v,l])=>`<button data-ds="${v}" aria-pressed="${cfg.sort===v}">${l}</button>`).join('')}</div></div>
+  <details class="cfg"><summary>⚙ 顯示設定</summary><div class="cfgb">${[['code',single?'符號':'上班數'],['det',isTot()?'菸／酒／巧克力明細':'巧克力／酒明細'],...(isTot()?[]:[['ideal','理想・達成']]),['delta','比前一段']].map(([k,l])=>`<button type="button" data-cfg="${k}" aria-pressed="${!!cfg[k]}">${cfg[k]?'✓ ':''}${l}</button>`).join('')}</div><p class="note">分組、排序、欄位都會記住；下次打開照這個設定。</p></details>
+  <table class="dtab"><thead><tr><th class="rk">#</th><th>姓名</th>${cfg.code?`<th>${single?'符號':'班'}</th>`:''}<th class="r">${WD()}</th>${cfg.ideal&&!isTot()?'<th class="r">理想・達成</th>':''}${cfg.delta&&hasPrev?'<th class="r">比前段</th>':''}</tr></thead><tbody>${rows.map((r,i)=>{const dl=r.non-(prev[r.name]||0);return `<tr data-dw="${esc(r.name)}" class="${r.name===me?'me':''} ${r.non?'':'zero'} ${dayWho===r.name?'open':''}"><td class="rk ${i<3&&cfg.sort==='non'&&r.non?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${groupPref.v==='all'?`<span class="sm g${r.group}">${GN[r.group]}</span>`:''}</td>${cfg.code?`<td class="sm">${esc(r.code)}</td>`:''}<td class="r"><b>${fmt(r.non)}</b>${cfg.det&&r.ch!=null?`<span class="sm" style="display:block">${isTot()?`菸 ${fmt(r.non-r.ch-r.lq)}<br>`:''}巧 ${fmt(r.ch)}・酒 ${fmt(r.lq)}</span>`:''}</td>${cfg.ideal&&!isTot()?`<td class="r">${r.ideal?`<span class="sm">${fmt(r.ideal)}</span><br><b class="${r.rt>=1?'okc':'bad'}">${(r.rt*100).toFixed(0)}%</b>`:'<span class="sm">休／L9</span>'}</td>`:''}${cfg.delta&&hasPrev?`<td class="r"><b class="${dl>=0?'okc':'bad'}">${dl>=0?'▲':'▼'}${fmt(Math.abs(dl))}</b></td>`:''}</tr>`}).join('')}</tbody></table>
+  <p class="note">點任一列看那個人每天的${WD()}。${isTot()?'含菸總額只有日報有，沒日報的日子不列入。':'日報只含巧克力＋酒；標「推算」的日子用前後兩張累計表相減（含其他非菸品）。'}「比前段」＝跟前面同樣天數比較。</p></div>`;
 }
 
 /* ================= 每人比較（2～3 人） ================= */
@@ -628,9 +635,9 @@ document.addEventListener('click',e=>{
   else if(d.pk){promoKind=d.pk;store.set('pk',d.pk)}
   else if(d.pi){pushIdx=d.pi;store.set('pi',d.pi)}
   else if(d.sm){salesMode=d.sm;store.set('sm',d.sm)}
-  else if(d.cd){const x=Number(d.cd);if(rangeMode){if(rangeStart==null){rangeStart=x;SEL={f:x,t:x}}else{SEL={f:Math.min(rangeStart,x),t:Math.max(rangeStart,x)};rangeStart=null;rangeMode=false}}else{const u=units().find(u=>x>=u.from&&x<=u.to);SEL=u?{f:u.from,t:u.to}:{f:x,t:x}}saveSel();dayWho=null}
+  else if(d.cd){const x=Number(d.cd);if(rangeMode){if(rangeStart==null){rangeStart=x;SEL={f:x,t:x}}else{SEL={f:Math.min(rangeStart,x),t:Math.max(rangeStart,x)};rangeStart=null;rangeMode=false}}else{const u=PU().find(u=>x>=u.from&&x<=u.to);SEL=u?{f:u.from,t:u.to}:{f:x,t:x}}saveSel();dayWho=null}
   else if('rm' in d){rangeMode=!rangeMode;rangeStart=null}
-  else if(d.qr){SEL=quick(d.qr);rangeMode=false;rangeStart=null;saveSel();dayWho=null}
+  else if(d.qr){SEL=quick(d.qr);rangeMode=false;rangeStart=null;saveSel(d.qr);dayWho=null}
   else if(d.ds){cfg.sort=d.ds;saveCfg()}
   else if(d.cfg){cfg[d.cfg]=cfg[d.cfg]?0:1;saveCfg();render();const c=document.querySelector('details.cfg');if(c)c.open=true;return}
   else if(d.ssub){salesSub=d.ssub;store.set('ssub',d.ssub)}
