@@ -90,7 +90,7 @@ function radarCard(name){
   if(I){
     const left=I.days.filter(x=>x.d>I.upto&&x.w>0),need=Math.max(0,I.T-I.actual),nx=left[0];
     const gap=I.actual-I.idealNow;
-    html+=`<h3 class="h3">非菸業績</h3><div class="todo"><div><span>進度</span><b class="${gap>=0?'okc':'bad'}">${gap>=0?'超前 '+fmt(gap):'落後 '+fmt(-gap)}</b></div><div><span>離整月目標</span><b>${need?'差 '+fmt(need):'<span class="okc">已達標</span>'}</b></div><div><span>剩 ${left.length} 班・平均每班</span><b>${need&&left.length?fmt(need/left.length):'—'}</b></div>${nx?(()=>{const lw=left.reduce((a,x)=>a+x.w,0),sh=need&&lw?need*nx.w/lw:0;return `<div><span>下一班 ${M}/${nx.d}（${esc(nx.code||'')}）${sh?'要賣到':'理想'}</span><b>${fmt(sh||nx.ideal)}</b>${sh?`<span>原本理想 ${fmt(nx.ideal)}</span>`:''}</div>`})():''}</div>${need&&left.length?`<p class="note">「要賣到」＝把還差的金額，照剩下每一班的符號權值分配；每班都賣到，月底剛好達標（估計）。</p>`:''}`;
+    html+=`<h3 class="h3">非菸業績</h3><div class="todo"><div><span>進度</span><b class="${gap>=0?'okc':'bad'}">${gap>=0?'超前 '+fmt(gap):'落後 '+fmt(-gap)}</b></div><div><span>離整月目標</span><b>${need?'差 '+fmt(need):'<span class="okc">已達標</span>'}</b></div><div><span>剩 ${left.length} 班・平均每班</span><b>${need&&left.length?fmt(need/left.length):'—'}</b></div></div>`;
   }
   if(rows){
     const tv=rows.reduce((s,r)=>s+r.v,0),pj=rows.reduce((s,r)=>s+r.pj,0);
@@ -245,13 +245,77 @@ function viewSym(){
 }
 
 /* ================= 我的戰報 ================= */
+
+/* ================= 今日作戰卡 ＋ 個人戰報圖 ================= */
+function shiftDay(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',hour12:false}).formatToParts(new Date()).reduce((o,x)=>(o[x.type]=Number(x.value),o),{});
+  const dt=new Date(Date.UTC(p.year,p.month-1,p.day));if(p.hour%24<6)dt.setUTCDate(dt.getUTCDate()-1);return {y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate()}}
+function battleCard(name){
+  const I=idealOf(name);if(!I)return '';const t=shiftDay();if(t.y!==Y||t.m!==M)return '';
+  const left=I.days.filter(x=>x.d>I.upto&&x.w>0),lw=left.reduce((a,x)=>a+x.w,0),need=Math.max(0,I.T-I.actual);
+  const td=I.days[t.d-1],nx=I.days.find(x=>x.d>=t.d&&x.d>I.upto&&x.w>0);
+  const isToday=nx&&nx.d===t.d,sh=nx&&need&&lw?need*nx.w/lw:0;
+  const rows=pushRows(name)||[],near=[...rows].sort((a,b)=>a.gap-b.gap).slice(0,2);
+  const tierOf=c=>{if(!window.PROMO)return '';const cnt={};(c.products||[]).forEach(x=>{const p=promoOf(x.code);if(p&&p.tier)cnt[p.tier]=(cnt[p.tier]||0)+1});const k=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];return k?`<em class="pb ${TCLS[k]}">${k==='FIX'?'特價':TBADGE[k]}</em>`:''};
+  const pr=metrics.filter(m=>m.pt>0).map(m=>{const a=val(name,m.col);return {...m,a,gap:Math.max(0,m.pt-a)}}).filter(i=>i.gap).sort((x,y)=>(y.a/y.pt)-(x.a/x.pt))[0];
+  const head=isToday?`今天 ${M}/${t.d}・${esc(nx.code||'')}`:(nx?`${td&&td.d>I.upto?'今天'+(td.w?'':'休假／不計')+'・':''}下一班 ${M}/${nx.d}・${esc(nx.code||'')}`:'本月班次已結束');
+  return `<div class="card battle"><div class="bh"><b>${head}</b><span>今日作戰卡</span></div>
+  ${nx?`<div class="bt"><span>非菸要賣到</span><b>${fmt(sh||nx.ideal)}</b><small>${sh?`估計・原本理想 ${fmt(nx.ideal)}`:(need?'當天理想':'整月已達標・當天理想')}</small></div>`:''}
+  ${near.length?`<div class="bl"><i>拿券</i><span>${near.map(r=>`<button class="go" data-go="${r.i}">${esc(r.c.short)}</button> 再 <b>${r.gap}</b> 個 ${tierOf(r.c)}`).join('　')}</span></div>`:''}
+  ${pr?`<div class="bl"><i>促銷</i><span>${esc(shortName(pr.name))} 再 <b>${fmt(pr.gap)}</b> ${pr.unit}達標</span></div>`:''}
+  <button type="button" class="cpy" data-shot style="margin:10px 0 0">產生我的戰報圖（可存相簿、分享）</button>
+  <p class="note">凌晨 6 點前算前一天的班。「要賣到」＝還差的金額照剩下班次的符號權值分配（估計）。色塊＝這個活動多數商品的折扣檔。</p></div>`;
+}
+function shotData(name){
+  const I=idealOf(name),s=salesPeople.find(x=>x.name===name),p=byName[name]||{group:0};
+  const rows=pushRows(name)||[],tv=rows.reduce((a,r)=>a+r.v,0);
+  const items=metrics.filter(m=>m.pt>0),done=items.filter(m=>val(name,m.col)>=m.pt).length;
+  const act=I?I.actual:(s?s.non:0),T=s?s.nonTarget:0;
+  let symTxt='—';try{const S=symData('non'),q=S.people.find(x=>x.name===name);if(q&&q.exp)symTxt=(q.act/q.exp*100).toFixed(0)+'%'}catch(e){}
+  const grp=salesPeople.filter(x=>x.group===p.group).map(x=>{const J=idealOf(x.name);return {n:x.name,r:x.nonTarget?(J?J.actual:x.non)/x.nonTarget:0}}).sort((a,b)=>b.r-a.r);
+  return {name:ALIAS[name]||name,g:GN[p.group]||'',act,T,I,tv,done,n:items.length,symTxt,rank:grp.findIndex(x=>x.n===name)+1,gn:grp.length,upto:I?I.upto:D};
+}
+function makeShot(name){
+  const d=shotData(name),W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const F=(w,s)=>`${w} ${s}px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+  const rr=(X,Y0,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y0);x.arcTo(X+w,Y0,X+w,Y0+h,r);x.arcTo(X+w,Y0+h,X,Y0+h,r);x.arcTo(X,Y0+h,X,Y0,r);x.arcTo(X,Y0,X+w,Y0,r);x.closePath()};
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#1d2636');g.addColorStop(1,'#0f131a');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.textBaseline='alphabetic';x.textAlign='left';
+  x.fillStyle='#8b95a4';x.font=F(600,34);x.fillText(`${M} 月份個人達成戰報・資料到 ${M}/${d.upto}`,70,110);
+  const tg=x.createLinearGradient(70,0,700,0);tg.addColorStop(0,'#8fd4ef');tg.addColorStop(.55,'#8ee6ad');tg.addColorStop(1,'#f0c07a');x.fillStyle=tg;x.font=F(800,96);x.fillText(d.name,70,225);
+  x.fillStyle='#8b95a4';x.font=F(600,36);x.fillText(`${d.g}・非菸完成率第 ${d.rank}／${d.gn} 名`,70,285);
+  // 主進度
+  const r=d.T?d.act/d.T:0;rr(70,340,W-140,330,36);x.fillStyle='#161c26';x.fill();x.strokeStyle='#33405a';x.lineWidth=2;x.stroke();
+  x.fillStyle='#8b95a4';x.font=F(600,36);x.fillText('非菸・整月完成',110,410);
+  x.fillStyle=r>=1?'#5fd49a':'#e6ab4d';x.font=F(800,150);x.fillText((r*100).toFixed(1)+'%',110,555);
+  rr(110,590,W-220,26,13);x.fillStyle='#232c39';x.fill();rr(110,590,Math.max(26,(W-220)*Math.min(1,r)),26,13);x.fillStyle=r>=1?'#5fd49a':'#e6ab4d';x.fill();
+  x.fillStyle='#e8edf3';x.font=F(600,34);x.fillText(`已賣 ${fmt(d.act)} ／ 目標 ${fmt(d.T)}`,110,650);
+  // 四格
+  const box=(i,lab,v,sub,col)=>{const bx=70+(i%2)*(W-140+30)/2,by=710+Math.floor(i/2)*250,bw=(W-140-30)/2;rr(bx,by,bw,220,30);x.fillStyle='#161c26';x.fill();x.strokeStyle='#28313e';x.stroke();
+    x.fillStyle='#8b95a4';x.font=F(600,32);x.fillText(lab,bx+34,by+60);x.fillStyle=col||'#e8edf3';x.font=F(800,76);x.fillText(v,bx+34,by+145);x.fillStyle='#8b95a4';x.font=F(500,28);x.fillText(sub,bx+34,by+192)};
+  if(d.I){const gp=d.I.actual-d.I.idealNow;box(0,'今天該到',pct(d.I.actual,d.I.idealNow),(gp>=0?'超前 ':'落後 ')+fmt(Math.abs(gp))+' 元',gp>=0?'#5fd49a':'#ff8a7a')}else box(0,'今天該到','—','沒有班表資料');
+  box(1,'Push money',d.tv+' 張','百元券 NT$ '+fmt(d.tv*100),'#f0c07a');
+  box(2,'每月促銷',`${d.done}／${d.n}`,'項達標',d.done===d.n&&d.n?'#5fd49a':'#e8edf3');
+  box(3,'符號指數',d.symTxt,'100%＝跟同符號平均一樣','#63c1e6');
+  x.textAlign='center';x.fillStyle='#8fd4ef';x.font=F(800,34);x.fillText('製作人 · 朱韋任',W/2,1262);x.fillStyle='#ec8b7e';x.font=F(600,26);x.fillText('請不要未經同意就轉用、散布',W/2,1304);
+  return c;
+}
+function openShot(name){
+  const c=makeShot(name);c.toBlob(bl=>{if(!bl)return;const url=URL.createObjectURL(bl),fn=`戰報_${ALIAS[name]||name}_${M}-${shotData(name).upto}.png`;
+    let el=document.getElementById('shot');if(!el){el=document.createElement('div');el.id='shot';document.body.appendChild(el)}
+    const file=typeof File!=='undefined'?new File([bl],fn,{type:'image/png'}):null,canShare=file&&navigator.canShare&&navigator.canShare({files:[file]});
+    el.innerHTML=`<div class="shtop"><b>我的戰報圖</b><button class="lbx" data-shx aria-label="關閉">✕</button></div><img alt="戰報圖" src="${url}"><div class="shbtn">${canShare?'<button data-shs>分享／存到相簿</button>':''}<a download="${esc(fn)}" href="${url}">下載圖片</a></div><span>手機也可以長按圖片 → 加入「照片」</span>`;
+    el.hidden=false;
+    el.onclick=e=>{if(e.target.closest('[data-shx]')||e.target===el){el.hidden=true;URL.revokeObjectURL(url)}else if(e.target.closest('[data-shs]')){navigator.share({files:[file],title:'個人達成戰報'}).catch(()=>{})}};
+  },'image/png');
+}
+
 let FOLD=(()=>{try{return JSON.parse(store.get('fold')||'{}')}catch(e){return {}}})();
 function fold(key,html,def){if(!html)return html;html=html.trim();if(!/^<div class="card[^"]*"><h2>/.test(html))return html;const st=key in FOLD?FOLD[key]:def;
   return html.replace(/^<div class="card([^"]*)"><h2>([\s\S]*?)<\/h2>/,(m,c,h)=>`<details class="card fold${c}" data-fold="${key}"${st?' open':''}><summary><h2>${h}</h2></summary>`).replace(/<\/div>$/,'</details>')}
 document.addEventListener('toggle',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.fold;if(k){FOLD[k]=e.target.open;store.set('fold',JSON.stringify(FOLD))}},true);
 function viewMe(){
   if(!me)return `<div class="card"><p class="empty">先在上方選你的名字，<br>這頁會把五個戰報整理成你一個人的待辦。</p></div>`;
-  const p=byName[me],out=[radarCard(me),fold('ideal',idealCard(me),true),fold('sym',symCard(me),false)];
+  const p=byName[me],out=[battleCard(me),radarCard(me),fold('ideal',idealCard(me),true),fold('sym',symCard(me),false)];
   // 個人業績
   const s=salesPeople.find(x=>x.name===me);
   if(s){
@@ -543,6 +607,7 @@ document.addEventListener('click',e=>{
   if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap]),all.indexOf(b));return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
   if(d.go!=null&&'go' in d){tab='bonus';bonusSub='push';pushIdx=d.go;store.set('tab',tab);store.set('bsub',bonusSub);store.set('pi',d.go);render.scroll=true;render();return}
+  if('shot' in d){if(me)openShot(me);return}
   if('copy' in d){const t=window.COPYTXT||'';const done=()=>{b.textContent='✓ 已複製';setTimeout(()=>{b.textContent='複製這份排名文字（前 10 名，可貼 LINE）'},1600)};const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();return}
   if(d.cal){calSel=calSel===Number(d.cal)?null:Number(d.cal);render();return}
   if(d.tab){tab=d.tab;store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
