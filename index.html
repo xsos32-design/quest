@@ -148,11 +148,18 @@ td .dots{display:flex;justify-content:flex-end;margin-top:3px}td .dots i{width:6
 .cmpsel{margin-bottom:6px}.cks{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:6px}.ck{border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:7px;display:flex;flex-direction:column;gap:1px;font-size:11.5px;color:var(--mut)}.ck b{color:var(--tx);font-size:14px}.ck em{font-style:normal;font-weight:800}
 .ctab td,.ctab th{padding:6px 4px}.ctab b.win{outline:1.5px solid var(--amber);border-radius:5px;padding:0 3px}
 .combo{margin:10px 0 4px;border:1px solid var(--line);border-radius:10px;padding:8px}.combo>summary{display:flex;flex-wrap:wrap;gap:5px;align-items:center;cursor:pointer;list-style:none}.combo>summary::before{content:'▸';color:var(--mut)}.combo[open]>summary::before{content:'▾'}.combo>summary b{font-size:14px;margin-right:4px}.combo>summary .pb{font-size:10.5px;padding:2px 6px}
+
+.credit{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 10px;padding:6px 10px;margin-bottom:8px}.cname{font-size:15px;letter-spacing:1px}.cwarn{font-size:11px;margin-top:0}
+.hd{margin:2px 0 8px}.hd h1{font-size:19px}
+details.fold>summary{list-style:none;cursor:pointer}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{margin:0}details.fold>summary h2 small{margin-left:auto}details.fold[open]>summary h2{margin-bottom:8px}
+details.fold>summary h2::after{content:'▸';color:var(--mut);font-size:13px;margin-left:6px;flex:none}details.fold[open]>summary h2::after{content:'▾'}
+.todo>div>span+b+span{font-size:10.5px}
+.cpy{display:block;width:100%;margin:0 0 10px;border:1px solid var(--line);background:var(--surf);color:var(--g2);border-radius:12px;padding:10px;font-size:13.5px;font-weight:700}
 </style>
 </head>
 <body>
 <main>
-<div class="credit"><div class="cname">製作人 · 朱韋任</div><div class="cwarn">請不要未經同意就轉用、散布</div></div>
+<div class="credit"><span class="cname">製作人 · 朱韋任</span><span class="cwarn">請不要未經同意就轉用、散布</span></div>
 <header class="hd">
   <h1 id="title">個人達成戰報</h1>
   <div class="k">營三部二期入境 · 夜班 · 2140 / 2153</div>
@@ -183,7 +190,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=28';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=29';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
