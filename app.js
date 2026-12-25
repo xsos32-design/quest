@@ -702,8 +702,8 @@ who.onchange=()=>{me=who.value;store.set('me',me);render()};
 
 $('#title').textContent=`${M}月份個人達成戰報`;
 document.title=`${M}月 · 夜一二組個人達成戰報`;
-const _dk=Object.keys(window.DAILY||{}).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort(),_dl=_dk.length?Number(_dk[_dk.length-1].slice(8)):0,_left=monthDays-Math.max(D,_dl);
-$('#meta').innerHTML=`<span class="chip">累計表到 <b>${md(rep.through)}</b></span>${_dl?`<span class="chip">日報到 <b>${M}/${_dl}</b></span>`:''}<span class="chip">${_left>0?`月底剩 <b>${_left}</b> 天`:'<b>本月結算</b>'}</span>${window.SYNC?`<span class="chip">${SYNC.live?'🟢 即時讀原站':'🟡 備份資料'}</span>`:''}`;
+const _dk=Object.keys(window.DAILY||{}).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort(),_dl=_dk.length?Number(_dk[_dk.length-1].slice(8)):0,_st=(window.SNAPS||[]).map(x=>x.through).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort().pop()||'',_left=monthDays-Math.max(D,_dl);
+$('#meta').innerHTML=`${_st?`<span class="chip">非菸累計表到 <b>${md(_st)}</b></span>`:''}${_dl?`<span class="chip">日報到 <b>${M}/${_dl}</b></span>`:''}<span class="chip">促銷、拿券到 <b>${md(rep.through)}</b></span><span class="chip">${_left>0?`月底剩 <b>${_left}</b> 天`:'<b>本月結算</b>'}</span>${window.SYNC?`<span class="chip">${SYNC.live?'🟢 即時讀原站':'🟡 備份資料'}</span>`:''}`;
 $('#foot').innerHTML=`月底預估＝累計 ÷ ${D} 天 × ${monthDays} 天（日曆天推估，非班表天數）<br>資料來源：<a href="${window.SYNC?esc(SYNC.source):'#'}" target="_blank" rel="noopener">原始戰報站</a>（${esc(rep.sourceFile)}）`;
 render();
 })();
