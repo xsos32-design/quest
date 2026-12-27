@@ -206,7 +206,7 @@ window.addEventListener('load',chk);document.addEventListener('visibilitychange'
 })();
 </script>
 <script src="wiki-map.js?v=2"></script>
-<script src="snap.js?v=10"></script>
+<script src="snap.js?v=11"></script>
 <script src="daily.js?v=18"></script>
 <script src="whisky.js?v=1"></script>
 <script>
@@ -224,7 +224,7 @@ function app(live){window.SYNC={live:live,source:SRC};
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
   window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=36';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=37';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
