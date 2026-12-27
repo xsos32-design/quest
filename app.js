@@ -36,7 +36,7 @@ const val=(name,col)=>(data.people.find(p=>p.name===name)||{values:{}}).values[c
 
 /* ---------- 通用元件 ---------- */
 function kpis(list){return `<div class="kpis">${list.map(k=>`<div class="kpi ${k.c||''}"><span>${k.l}</span><b>${k.v}</b></div>`).join('')}</div>`}
-function bar(a,t,showFc){const w=clamp(a/t*100),f=clamp(proj(a)/t*100);return `<div class="bar ${a>=t?'ok':''}"><i style="width:${w}%"></i>${showFc&&f>w?`<span class="fc" style="left:${f}%" title="月底預估"></span>`:''}</div>`}
+function bar(a,t,showFc,pj){const w=clamp(a/t*100),f=clamp((pj==null?proj(a):pj)/t*100);return `<div class="bar ${a>=t?'ok':''}"><i style="width:${w}%"></i>${showFc&&f>w?`<span class="fc" style="left:${f}%" title="月底預估"></span>`:''}</div>`}
 function groupBtns(){const g=groupPref.v;return `<div class="grp">${[['all','兩組'],['1','一組 2140'],['2','二組 2153']].map(([v,l])=>`<button data-grp="${v}" aria-pressed="${g===v}">${l}</button>`).join('')}</div>`}
 function inGroup(gr){return groupPref.v==='all'||String(gr)===groupPref.v}
 function rankTable(rows,cols){ // rows:[{name,group,v,...}] 已排序
@@ -83,7 +83,7 @@ const pD=Number(PUSH_TH.slice(8))||D;
 function dots(n,t){if(t>12)return `<div class="mini" style="width:110px"><i style="width:${clamp(n/t*100)}%"></i></div>`;let s='';for(let i=0;i<t;i++)s+=`<i class="${i<n?'on':''}"></i>`;return `<span class="dots">${s}</span>`}
 function pushRows(name){
   const rp=people.find(x=>x.name===name);if(!rp)return null;
-  return rp.items.map((it,i)=>{const c=campaigns[it.activity!=null?it.activity:i],t=c.threshold,v=Math.floor(it.qty/t),r=it.qty%t,pj=Math.floor(it.qty/pD*monthDays/t);return {i:it.activity!=null?it.activity:i,c,t,qty:it.qty,v,r,gap:t-r,pj}});
+  return rp.items.map((it,i)=>{const c=campaigns[it.activity!=null?it.activity:i],t=c.threshold,v=Math.floor(it.qty/t),r=it.qty%t,pj=Math.floor(projDuty(name,it.qty,pD)/t);return {i:it.activity!=null?it.activity:i,c,t,qty:it.qty,v,r,gap:t-r,pj}});
 }
 
 function comboBlock(rows){
@@ -101,16 +101,16 @@ function radarCard(name){
   const rows=pushRows(name),I=idealOf(name),out=[];
   let html='';
   if(I){
-    const left=I.days.filter(x=>x.d>I.upto&&x.w>0),need=Math.max(0,I.T-I.actual),nx=left[0];
+    const LF=leftOf(name,I.upto),left=LF.left.filter(x=>x.w>0),need=Math.max(0,I.T-I.actual),nx=left[0];
     const gap=I.actual-I.idealNow;
-    html+=`<h3 class="h3">非菸業績</h3><div class="todo"><div><span>進度</span><b class="${gap>=0?'okc':'bad'}">${gap>=0?'超前 '+fmt(gap):'落後 '+fmt(-gap)}</b></div><div><span>離整月目標</span><b>${need?'差 '+fmt(need):'<span class="okc">已達標</span>'}</b></div><div><span>剩 ${left.length} 班・平均每班</span><b>${need&&left.length?fmt(need/left.length):'—'}</b></div></div>`;
+    html+=`<h3 class="h3">非菸業績</h3><div class="todo"><div><span>進度</span><b class="${gap>=0?'okc':'bad'}">${gap>=0?'超前 '+fmt(gap):'落後 '+fmt(-gap)}</b></div><div><span>離整月目標</span><b>${need?'差 '+fmt(need):'<span class="okc">已達標</span>'}</b></div><div><span>剩 ${left.length} 班（L9 不計）・平均每班</span><b>${need&&left.length?fmt(need/left.length):'—'}</b></div></div>${LF.gone.length?`<p class="note bad">${goneTxt(LF.gone)}</p>`:''}`;
   }
   if(rows){
     const tv=rows.reduce((s,r)=>s+r.v,0),pj=rows.reduce((s,r)=>s+r.pj,0);
     const near=[...rows].sort((a,b)=>a.gap/a.t-b.gap/b.t||a.gap-b.gap);
     const top=near.slice(0,3),rest=near.slice(3);
     const item=r=>`<div class="rr"><div class="rh"><button class="go" data-go="${r.i}">${esc(r.c.short||r.c.name)} <span>排名 ›</span></button><span class="tag ${r.gap<=2?'ok':''}">再 ${r.gap} 個 → +NT$100</span></div><div class="rb">${dots(r.r,r.t)}<span class="sm">${r.qty} 個・已拿 ${r.v} 張・每 ${r.t} 個 1 張</span></div>${thumbs(r.c,5)}</div>`;
-    html+=`<div class="hero"><div class="hl"><span>Push money 已拿</span><b>NT$ ${fmt(tv*100)}</b><small>${tv} 張百元券・資料到 ${md(PUSH_TH)}</small></div><div class="hr"><span>照目前速度月底</span><b>約 ${pj} 張</b><small>估計，NT$ ${fmt(pj*100)}</small></div></div>
+    html+=`<div class="hero"><div class="hl"><span>Push money 已拿</span><b>NT$ ${fmt(tv*100)}</b><small>${tv} 張百元券・資料到 ${md(PUSH_TH)}</small></div><div class="hr"><span>照目前每班的速度，月底</span><b>約 ${pj} 張</b><small>估計，NT$ ${fmt(pj*100)}</small></div></div>
     <h3 class="h3">最快拿到下一張</h3>${top.map(item).join('')}${rest.length?`<details><summary>其他 ${rest.length} 項活動</summary>${rest.map(item).join('')}</details>`:''}`;
     html+=comboBlock(rows);
   }
@@ -149,6 +149,16 @@ function snapsFor(name){
   return list.filter(s=>s.through.slice(0,7)===rep.through.slice(0,7)).map(s=>({...s,day:Number(s.through.slice(8))}));
 }
 function dailyOf(name,d){const k=`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const r=((window.DAILY||{})[k]||{})[name];return r?r[1]+r[2]:(window.DAILY&&window.DAILY[k]?0:null)}
+// 有上班（會賣東西）的日子：排站位或 L9；休假（本、國、事假…）和 A 等行政班不算
+const onDuty=x=>/^(L[1-9]|外|44|45|[BT]?[1-8$])/.test(x.code||'');
+const todayD=()=>{const t=shiftDay(),a=t.y*12+t.m,b=Y*12+M;return a<b?1:a>b?monthDays+1:t.d};
+const dutyN=(name,to)=>{const ds=schedOf(name);return ds?ds.filter(x=>onDuty(x)&&x.d<=to).length:0};
+// 月底預估照班次：目前每班平均 × 整月班次；沒有班表的人才用日曆天
+const projDuty=(name,a,upto)=>{const n=dutyN(name,upto);return n?a/n*dutyN(name,monthDays):a/upto*monthDays};
+// 剩下的班：從今天起、還沒有業績資料的；gone＝已經過去但業績還沒進來的班
+function leftOf(name,upto){const ds=(schedOf(name)||[]).filter(x=>x.d>upto&&onDuty(x)),t=todayD();return {left:ds.filter(x=>x.d>=t),gone:ds.filter(x=>x.d<t)}}
+const goneTxt=g=>g.length?`${g.map(x=>`${M}/${x.d}（${esc(x.code)}）`).join('、')}的業績還沒進來，補上後數字會變`:'';
+function totNow(name){const p=salesPeople.find(x=>x.name===name);let a=p.total,upto=D;for(let d=D+1;d<=monthDays;d++){const k=`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`,day=(window.DAILY||{})[k];if(!day)break;a+=day[name]?day[name][0]:0;upto=d}return {a,upto}}
 function idealOf(name){return memo('I'+name,()=>idealOf0(name))}
 function idealOf0(name){
   const s=salesPeople.find(p=>p.name===name),days=schedOf(name);if(!s||!days)return null;
@@ -262,7 +272,7 @@ function shiftDay(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taip
   const dt=new Date(Date.UTC(p.year,p.month-1,p.day));if(p.hour%24<6)dt.setUTCDate(dt.getUTCDate()-1);return {y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate()}}
 function battleCard(name){
   const I=idealOf(name);if(!I)return '';const t=shiftDay();if(t.y!==Y||t.m!==M)return '';
-  const left=I.days.filter(x=>x.d>I.upto&&x.w>0),lw=left.reduce((a,x)=>a+x.w,0),need=Math.max(0,I.T-I.actual);
+  const LF=leftOf(name,I.upto),left=LF.left.filter(x=>x.w>0),lw=left.reduce((a,x)=>a+x.w,0),need=Math.max(0,I.T-I.actual);
   const td=I.days[t.d-1],nx=I.days.find(x=>x.d>=t.d&&x.d>I.upto&&x.w>0);
   const isToday=nx&&nx.d===t.d,sh=nx&&need&&lw?need*nx.w/lw:0;
   const rows=pushRows(name)||[],near=[...rows].sort((a,b)=>a.gap-b.gap).slice(0,2);
@@ -271,6 +281,7 @@ function battleCard(name){
   const head=isToday?`今天 ${M}/${t.d}・${esc(nx.code||'')}`:(nx?`${td&&td.d>I.upto?'今天'+(td.w?'':'休假／不計')+'・':''}下一班 ${M}/${nx.d}・${esc(nx.code||'')}`:'本月班次已結束');
   return `<div class="card battle"><div class="bh"><b>${head}</b><span>今日作戰卡</span></div>
   ${nx?`<div class="bt"><span>非菸要賣到</span><b>${fmt(sh||nx.ideal)}</b><small>${sh?`估計・原本理想 ${fmt(nx.ideal)}`:(need?'當天理想':'整月已達標・當天理想')}</small></div>`:''}
+  ${LF.gone.length?`<p class="note bad" style="margin-top:0">${goneTxt(LF.gone)}</p>`:''}
   ${near.length?`<div class="bl"><i>拿券</i><span>${near.map(r=>`<button class="go" data-go="${r.i}">${esc(r.c.short)}</button> 再 <b>${r.gap}</b> 個 ${tierOf(r.c)}`).join('　')}</span></div>`:''}
   ${pAll.length?`<div class="bl"><i>促銷</i><span>${pr.map(x=>`<span class="pl"><button class="go" data-pgo="${x.col}">${esc(shortName(x.name))}</button> 再 <b>${fmt(x.gap)}</b> ${x.unit}</span>`).join('')}<button class="go all" data-pgo="0">已達標 ${pDone}／${pAll.length} 項，看全部 ›</button></span></div>`:''}
   <button type="button" class="cpy" data-shot style="margin:10px 0 0">產生我的戰報圖（可存相簿、分享）</button>
@@ -356,9 +367,11 @@ function viewMe(){
   // 個人業績
   const s=salesPeople.find(x=>x.name===me);
   if(s){
-    const blk=(lab,a,t)=>{const gap=Math.max(0,t-a),pd=perDay(gap);return `<h3>${lab}</h3>${kpis([{l:'累計',v:fmt(a)},{l:'達成率',v:pct(a,t),c:a>=t?'ok':''},{l:'月底預估',v:pct(proj(a),t),c:proj(a)>=t?'ok':'bad'}])}${bar(a,t,true)}<p class="note">目標 ${fmt(t)} 元 · ${gap?`尚差 <b>${fmt(gap)}</b> 元${pd?`，剩 ${remain} 天平均每天 <b>${fmt(pd)}</b> 元`:''}`:'<span class="okc">已達標</span>'}</p>`};
+    const I0=idealOf(me),TN=totNow(me),blk=(lab,a,t,upto,pj,skip)=>{const gap=Math.max(0,t-a),L=leftOf(me,upto),lf=L.left.filter(x=>!skip||x.w>0),n=lf.length,has=!!schedOf(me);
+      return `<h3>${lab}</h3>${kpis([{l:`累計（到 ${M}/${upto}）`,v:fmt(a)},{l:'達成率',v:pct(a,t),c:a>=t?'ok':''},{l:'月底預估',v:pct(pj,t),c:pj>=t?'ok':'bad'}])}${bar(a,t,true,pj)}<p class="note">目標 ${fmt(t)} 元 · ${gap?`尚差 <b>${fmt(gap)}</b> 元${has?(n?`，你還有 <b>${n}</b> 班（${lf.map(x=>`${M}/${x.d} ${esc(x.code)}`).join('、')}），平均每班 <b>${fmt(Math.ceil(gap/n))}</b> 元`:'，本月已經沒有班了'):''}`:'<span class="okc">已達標</span>'}</p>`};
+    const nA=I0?I0.actual:s.non,nU=I0?I0.upto:D,nP=I0&&I0.idealNow?nA/I0.idealNow*I0.T:projDuty(me,nA,nU),g0=leftOf(me,Math.min(TN.upto,nU)).gone;
     const grpRank=[...salesPeople].filter(x=>x.group===p.group).sort((a,b)=>b.total-a.total).findIndex(x=>x.name===me)+1;
-    out.push(fold('sales',`<div class="card"><h2>整月業績<small>含菸 ${pct(s.total,s.totalTarget)}・${GN[p.group]}第 ${grpRank} 名</small></h2>${blk('含菸總業績',s.total,s.totalTarget)}<div style="height:8px"></div>${blk('非菸業績',s.non,s.nonTarget)}</div>`,false));
+    out.push(fold('sales',`<div class="card"><h2>整月業績<small>含菸 ${pct(TN.a,s.totalTarget)}・${GN[p.group]}第 ${grpRank} 名</small></h2>${blk('含菸總業績',TN.a,s.totalTarget,TN.upto,projDuty(me,TN.a,TN.upto))}<div style="height:8px"></div>${blk('非菸業績（L9 不計班）',nA,s.nonTarget,nU,nP,true)}<p class="note">只算你有上班的日子，休假不算。含菸月底預估＝目前每班平均 × 整月 ${dutyN(me,monthDays)} 班；非菸照站位權值推估。都是估計。${g0.length?`<span class="bad">${goneTxt(g0)}。</span>`:''}</p></div>`,false));
   }
   // 經營王
   const kp=KING_ON&&kingData.people.find(x=>x.name===me);
@@ -410,7 +423,7 @@ function viewPromo(){
   ${m.name.includes(' / ')?`<p class="note" style="margin:0 2px 8px">包含：${esc(m.name.split(' / ').join('、'))}</p>`:''}
   <div class="card"><h2>${esc(shortName(m.name))}<small>${hasT?`每人目標 ${fmt(m.pt)} ${m.unit}`:'本月未設個人目標'}</small></h2>
   ${me&&hasT?`<p class="note" style="margin:0 2px 8px">我 ${fmt(mv)}／${fmt(m.pt)} ${m.unit}・${mv>=m.pt?'<span class="okc">已達標</span>':`<span class="bad">還差 ${fmt(m.pt-mv)} ${m.unit}</span>`}</p>`:''}
-  ${ct?`${kpis([{l:'兩組累計',v:fmt(tot)},{l:'達成率',v:pct(tot,ct),c:tot>=ct?'ok':''},{l:'月底預估',v:pct(proj(tot),ct),c:proj(tot)>=ct?'ok':'bad'}])}${bar(tot,ct,true)}<p class="note">兩組目標 ${fmt(ct)} ${m.unit}${gap?` · 尚差 ${fmt(gap)}${remain?`，剩 ${remain} 天每天需 ${fmt(perDay(gap))}`:''}`:' · <span class="okc">已達標</span>'}</p>`:kpis([{l:'兩組累計',v:fmt(tot)+' '+m.unit},{l:'有銷售人數',v:data.people.filter(p=>p.values[m.col]).length+' 人'},{l:'月底預估',v:fmt(proj(tot))}])}</div>
+  ${ct?`${kpis([{l:'兩組累計',v:fmt(tot)},{l:'達成率',v:pct(tot,ct),c:tot>=ct?'ok':''},{l:'月底預估',v:pct(proj(tot),ct),c:proj(tot)>=ct?'ok':'bad'}])}${bar(tot,ct,true)}<p class="note">兩組目標 ${fmt(ct)} ${m.unit}${gap?` · 尚差 ${fmt(gap)}${remain?`，${M}/${D} 之後還有 ${remain} 天，兩組平均每天要 ${fmt(perDay(gap))}`:''}`:' · <span class="okc">已達標</span>'}</p>`:kpis([{l:'兩組累計',v:fmt(tot)+' '+m.unit},{l:'有銷售人數',v:data.people.filter(p=>p.values[m.col]).length+' 人'},{l:'月底預估',v:fmt(proj(tot))}])}</div>
   <div class="card">${groupBtns()}${RBTN}<h2>個人排名<small>${hasT?`達標 ${hit}／${rows.length} 人`:`${rows.length} 人`}</small></h2>
   ${rankTable(rows,hasT?[{h:'實績',f:r=>`<b>${fmt(r.v)}</b>`},{h:'達成',f:r=>`<span class="${r.v>=m.pt?'okc':''}">${pct(r.v,m.pt)}</span><div class="mini ${r.v>=m.pt?'ok':''}"><i style="width:${clamp(r.v/m.pt*100)}%"></i></div>`}]:[{h:'實績',f:r=>`<b>${fmt(r.v)}</b> ${m.unit}`}])}</div>`;
 }
@@ -461,13 +474,13 @@ function viewSales(){
   const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+p[k],0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)} · 預估 ${pct(proj(a),t)}</span>${bar(a,t,true)}</div><span class="tag ${a>=t?'ok':'no'}">${pct(a,t)}</span></div>`}).join('');
   const nonI=k==='non'&&SC;
   // 非菸模式：實績統一用理想計算的同一截止日（累計表＋日報），避免兩個數字日期不同
-  const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=nonI?idealOf(p.name):null;const v=I?I.actual:p[k],upto=I?I.upto:D;return {name:p.name,group:p.group,v,t:p[tk],id:I?I.idealNow:null,est:I&&I.est,pj:v/upto*monthDays}}).sort((a,b)=>{if(!nonI)return b.v-a.v;const r=x=>x.id?x.v/x.id:-1;return r(b)-r(a)||b.v-a.v});
+  const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=nonI?idealOf(p.name):null;const v=I?I.actual:p[k],upto=I?I.upto:D;return {name:p.name,group:p.group,v,t:p[tk],id:I?I.idealNow:null,est:I&&I.est,pj:I&&I.idealNow?v/I.idealNow*I.T:projDuty(p.name,v,upto)}}).sort((a,b)=>{if(!nonI)return b.v-a.v;const r=x=>x.id?x.v/x.id:-1;return r(b)-r(a)||b.v-a.v});
   const asOf=nonI?Math.max(...rows.map(r=>0),0):0;
   const ex=rows.find(r=>r.name===me);
   {const up=nonI?Math.max(D,...rows.map(r=>{const I=idealOf(r.name);return I?I.upto:0})):D,sv=rows.reduce((a,r)=>a+r.v,0);
   RANK={fn:`${M}月累計_${WD()}`,title:`${M} 月${WD()}累計排名`,sub:`${gLab()}・到 ${M}/${up}・合計 ${fmt(sv)}`,vh:'已賣',sh:nonI?'今天該到':'整月完成',rows:rows.filter(r=>r.v>0).map(r=>{const q=nonI?(r.id?r.v/r.id:null):(r.t?r.v/r.t:null);return {n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:nonI?(q||0):r.v,t:fmt(r.v),s:q==null?'—':(q*100).toFixed(0)+'%',c:q==null?'#5a6577':q>=1?'#5fd49a':nonI?'#ff8a7a':'#c4ccd8'}}),foot:nonI?'依「今天該到」排序：已賣÷照站位算到今天應該賣到的金額':'整月完成＝已賣÷整月目標'}}
   const legend=`<div class="det" style="margin:0 0 10px"><div><b>怎麼看</b></div>
-   <div><span style="flex:none;font-weight:700">整月完成</span><span style="flex:1">整個月的目標，已經賣了幾成（小字：照現在的速度，月底大概到幾成，估計）</span></div>
+   <div><span style="flex:none;font-weight:700">整月完成</span><span style="flex:1">整個月的目標，已經賣了幾成（小字：照班表推估月底大概到幾成，休假不算進去）</span></div>
    ${nonI?`<div><span style="flex:none;font-weight:700">今天該到</span><span style="flex:1">照你排到的站位，到今天應該賣到的錢，你賣到了沒（100% 以上＝超前，小字＝多賣／少賣幾元）</span></div>`:''}
    ${ex?`<div><span style="flex:none;font-weight:700">例：${esc(ALIAS[ex.name]||ex.name)}</span><span style="flex:1">已賣 ${fmt(ex.v)}，整月目標 ${fmt(ex.t)} → 整月完成 ${pct(ex.v,ex.t)}${nonI&&ex.id?`；站位算到今天該賣 ${fmt(ex.id)} → 今天該到 ${pct(ex.v,ex.id)}，${ex.v>=ex.id?'多賣':'少賣'} ${fmt(Math.abs(ex.v-ex.id))}`:''}</span></div>`:''}</div>`;
   return `${segM}${cal}
@@ -702,8 +715,8 @@ who.onchange=()=>{me=who.value;store.set('me',me);render()};
 
 $('#title').textContent=`${M}月份個人達成戰報`;
 document.title=`${M}月 · 夜一二組個人達成戰報`;
-const _dk=Object.keys(window.DAILY||{}).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort(),_dl=_dk.length?Number(_dk[_dk.length-1].slice(8)):0,_st=(window.SNAPS||[]).map(x=>x.through).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort().pop()||'',_left=monthDays-Math.max(D,_dl);
-$('#meta').innerHTML=`${_st?`<span class="chip">非菸累計表到 <b>${md(_st)}</b></span>`:''}${_dl?`<span class="chip">日報到 <b>${M}/${_dl}</b></span>`:''}<span class="chip">促銷、拿券到 <b>${md(rep.through)}</b></span><span class="chip">${_left>0?`月底剩 <b>${_left}</b> 天`:'<b>本月結算</b>'}</span>${window.SYNC?`<span class="chip">${SYNC.live?'🟢 即時讀原站':'🟡 備份資料'}</span>`:''}`;
-$('#foot').innerHTML=`月底預估＝累計 ÷ ${D} 天 × ${monthDays} 天（日曆天推估，非班表天數）<br>資料來源：<a href="${window.SYNC?esc(SYNC.source):'#'}" target="_blank" rel="noopener">原始戰報站</a>（${esc(rep.sourceFile)}）`;
+const _dk=Object.keys(window.DAILY||{}).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort(),_dl=_dk.length?Number(_dk[_dk.length-1].slice(8)):0,_st=(window.SNAPS||[]).map(x=>x.through).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort().pop()||'',_left=Math.max(0,monthDays-todayD()+1);
+$('#meta').innerHTML=`${_st?`<span class="chip">非菸累計表到 <b>${md(_st)}</b></span>`:''}${_dl?`<span class="chip">日報到 <b>${M}/${_dl}</b></span>`:''}<span class="chip">促銷、拿券到 <b>${md(rep.through)}</b></span><span class="chip">${_left>0?`到月底 <b>${_left}</b> 天（含今天）`:'<b>本月結算</b>'}</span>${window.SYNC?`<span class="chip">${SYNC.live?'🟢 即時讀原站':'🟡 備份資料'}</span>`:''}`;
+$('#foot').innerHTML=`個人的月底預估照各人班表算，休假不算；兩組合計每天都有人上班，照日曆天算（累計 ÷ ${D} 天 × ${monthDays} 天）<br>資料來源：<a href="${window.SYNC?esc(SYNC.source):'#'}" target="_blank" rel="noopener">原始戰報站</a>（${esc(rep.sourceFile)}）`;
 render();
 })();
