@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f131a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -228,8 +228,10 @@ function app(live){window.SYNC={live:live,source:SRC};
   return fetch('/rollcall/rollcall_'+ym+'.html?t='+t,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).catch(function(){return fetch('/rollcall/rollcall.html?t='+t,{cache:'no-store'}).then(function(r){return r.text()})});
  })().then(function(h){
   var g=function(re){var m=h.match(re);return m?Function('return '+m[1])():null};
-  window.SCHED={R1:g(/const R1=(\[[\s\S]*?\n\]);/),R2:g(/const R2=(\[[\s\S]*?\n\]);/),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=41';document.body.appendChild(s)});
+  /* 假別一律只顯示「休假」 */
+  var LVX=/^(本|國|A$|事|病|喪|無薪|特|加補|補|休)/,nz=function(R){return R&&R.map(function(p){return [p[0],p[1],String(p[2]).split(',').map(function(x){return LVX.test(x.trim())?'休假':x}).join(',')]})};
+  window.SCHED={R1:nz(g(/const R1=(\[[\s\S]*?\n\]);/)),R2:nz(g(/const R2=(\[[\s\S]*?\n\]);/)),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=42';document.body.appendChild(s)});
 }
 load(SRC,0,function(){app(true)},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
