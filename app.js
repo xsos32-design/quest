@@ -427,7 +427,7 @@ const CHOC_PRE={GODIVA:'2732706',LINDT:'2732713'};
 const nrm=x=>String(x).replace(/[\s\/／]/g,'').toLowerCase();
 const liqOk=()=>window.LIQ&&window.LIQ.p.indexOf(`${Y}/${M}/`)===0;
 function prodsOf(m){
-  if(m.kind==='wine'){const k=nrm(m.name);return liqOk()?window.LIQ.items.filter(x=>k.includes(nrm(x[1]))).map(x=>({nm:x[3],sub:x[1],pr:x[4],img:x[5],href:LIQ_URL+'#'+x[2],tags:(x[6]||[]).map(t=>`<em class="pb t85">${esc(t)}</em>`).join('')})):[]}
+  if(m.kind==='wine'){const k=nrm(m.name);return liqOk()?window.LIQ.items.filter(x=>k.includes(nrm(x[1]))).map(x=>({nm:x[3],sub:x[1],pr:x[4],img:x[5],href:LIQ_URL+'#'+x[2],tags:(x[6]||[]).map(t=>`<em class="pb t85">${esc(zoneTxt(t))}</em>`).join('')})):[]}
   const W=window.WIKI||{},mk=k=>{const w=W[k],p=promoOf(k);if(!w)return null;return {nm:w[2],sub:w[1],pr:p&&p.tier==='FIX'?p.sale:(p&&p.price)||w[5]||0,img:smallImg(w),href:WIKI_URL+'#c'+w[0],tags:p&&p.tier?(p.tier==='FIX'?'<em class="pb tfx">單件特價</em>':`<em class="pb ${TCLS[p.tier]||''}">${esc(TBADGE[p.tier]||p.tlabel)}</em>`):'',deal:!!(p&&p.tier)}};
   if(CHOC_CODES[m.name])return CHOC_CODES[m.name].map(mk).filter(Boolean);
   const pre=CHOC_PRE[m.name]||(/^07/.test(m.name)?'27':null);if(!pre)return [];
@@ -441,11 +441,13 @@ function prodStrip(m,gap){const all=prodsOf(m),ps=all.slice(0,12);if(!ps.length)
 function prodList(m,gap){const all=prodsOf(m);if(!all.length)return moreLink(m)?`<div class="card">${moreLink(m)}</div>`:'';if(all.length>6)return `<div class="card"><h2>可以賣這些<small>有折扣的排前面</small></h2>${prodStrip(m,gap)}</div>`;
   return `<div class="card"><h2>${all.length>1?'賣這些都算':'就是賣這個'}<small>點了看商品卡</small></h2>${all.map(x=>`<a class="pc" target="_blank" rel="noopener" href="${esc(x.href)}">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy">`:'<b>無照片</b>'}<span><b>${esc(x.nm)}</b><small>${esc(x.sub)}</small><span class="pcp">${x.pr?'$'+fmt(x.pr):''} ${x.tags}</span></span><i>商品卡 ›</i></a>`).join('')}</div>`}
 /* 酒類品項、照片、售價、折扣：開促銷分頁時跟酒類圖鑑同步一次 */
+const zoneTxt=t=>/籍顧客限定$/.test(t)?t.replace('顧客限定','')+(window.LIQ.zone&&window.LIQ.zp===window.LIQ.p?'：'+window.LIQ.zone:'才有折扣'):t;
 function syncLiq(){if(window.LIQ_SYNC)return;window.LIQ_SYNC=1;const g=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r});
-  Promise.all([g('/dutyliquorwiki/').then(r=>r.text()),g('/dutyliquorwiki/search.json').then(r=>r.json())]).then(([h,S])=>{
+  Promise.all([g('/dutyliquorwiki/').then(r=>r.text()),g('/dutyliquorwiki/search.json').then(r=>r.json()),g('/promotion/').then(r=>r.text()).catch(()=>'')]).then(([h,S,pm])=>{
     const m=h.match(/<script id="SHPRESET" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const d=JSON.parse(m[1]);if(String(d.period).indexOf(`${Y}/${M}/`)!==0)return;
     const by={},dc={};S.items.forEach(i=>{if(i.s==='w')by[i.i]=i});(d.disc||[]).forEach(q=>q.items.forEach(i=>{const id=i[i.length-1];(dc[id]=dc[id]||[]).push(q.grp)}));
     const nw={p:d.period,items:[].concat(...d.targets.map(t=>t.items.map(([c,n,id])=>{const x=by[id]||{};return [c,n,id,x.n||n,x.p||0,x.g||'',dc[id]||[]]})))};
+    const z=pm.match(/"t": ?"日、韓、港、澳籍顧客限定"[^{}\[]*?"sub": ?"([^"・]+)/);if(z){nw.zone=z[1];nw.zp=nw.p}else if(window.LIQ.zp===nw.p){nw.zone=window.LIQ.zone;nw.zp=nw.p}
     window.LIQ_SYNC=2;if(JSON.stringify(nw)!==JSON.stringify(window.LIQ)){window.LIQ=nw;if(tab==='promo')render()}}).catch(()=>{window.LIQ_SYNC=0})}
 function viewPromo(){
   const kinds=[['wine','酒類'],['choc','巧克力']].filter(([k])=>metrics.some(m=>m.kind===k));
