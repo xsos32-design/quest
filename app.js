@@ -51,7 +51,18 @@ const TCLS={T0:'t7',T1:'t85',A2:'t858',T3:'t85s',T2:'t8',FIX:'tfx'};
 const TLINES={T0:['2件7折','3件65折'],T1:['2件85折','3件75折'],A2:['2件85折','3件8折'],T3:['2件85折'],T2:['3件8折']};
 const TBADGE=Object.fromEntries(Object.entries(TLINES).map(([k,v])=>[k,v.join('・')]));
 window.PROMO=window.PROMO||null;
-if(!window.PROMO_LOADING){window.PROMO_LOADING=1;fetch('/chocolatepromo/?t='+Date.now()).then(r=>r.text()).then(h=>{const m=h.match(/<script id="CMP" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const d=JSON.parse(m[1]);if(d.month!==M)return;const map={};[...d.new,...d.tchg,...(d.pchg||[]),...d.same].forEach(i=>{if(i.tier)map[String(i.code).slice(0,12)]=i});(d.gwponly||[]).forEach(i=>{const k=String(i.code).slice(0,12);if(!map[k])map[k]={...i,tier:null}});window.PROMO={map,TL:d.TL,sgwp:d.sgwp||[]};if(typeof render==='function')render()}).catch(()=>{})}
+/* 主頁月份跟戰報不同時（例如 1 月的在 jan.html），自動改讀那個月的頁面 */
+if(!window.PROMO_LOADING){window.PROMO_LOADING=1;(async()=>{
+  const mon=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'][M-1];let d=null;
+  for(const u of ['',mon+'.html']){try{const r=await fetch('/chocolatepromo/'+u+'?t='+Date.now());if(!r.ok)continue;const m=(await r.text()).match(/<script id="CMP" type="application\/json">([\s\S]*?)<\/script>/);const x=m&&JSON.parse(m[1]);if(x&&x.month===M){d=x;break}}catch(e){}}
+  if(!d)return;const map={};[...d.new,...d.tchg,...(d.pchg||[]),...d.same].forEach(i=>{if(i.tier)map[String(i.code).slice(0,12)]=i});(d.gwponly||[]).forEach(i=>{const k=String(i.code).slice(0,12);if(!map[k])map[k]={...i,tier:null}});window.PROMO={map,TL:d.TL,sgwp:d.sgwp||[]};render()})()}
+/* 商品編號、品名、照片：背景跟圖鑑同步（沒改就用瀏覽器快取，不重抓）；wiki-map.js 只當備用 */
+function syncWiki(){fetch('/chocolatewiki/',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(h=>{
+  const m=h.match(/<script id="DATA" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const W=window.WIKI=window.WIKI||{};let ch=0;
+  JSON.parse(m[1]).P.forEach(p=>{if(!p.code)return;const k=String(p.code).slice(0,12),o=W[k],big=p.photo?new URL(p.photo,WIKI_URL).href:'',nm=p.nameZh||p.nameEn||'';
+    const n=[String(p.code),p.no||'',nm,o&&o[3]&&(!big||o[4]===big)?1:0,big||(o&&o[4])||''];if(!o||n.some((v,i)=>v!==o[i])){W[k]=n;ch++}});
+  window.WIKI_SYNC=ch;const lb=document.getElementById('lb');if(ch&&!(lb&&!lb.hidden))render()}).catch(()=>{})}
+setTimeout(syncWiki,2500);
 const promoOf=code=>window.PROMO&&window.PROMO.map[String(code).slice(0,12)]||null;
 function pbadge(p){if(!window.PROMO)return '';
   if(p&&p.tier==='FIX')return `<em class="pb tfx"><i>特價</i><i>$${fmt(p.sale)}</i></em>`;
@@ -67,10 +78,11 @@ function dealBox(code){
   if(p&&p.gwp&&p.gwp.length)return `<div class="deal tgw"><b class="dh">沒有件數折扣，只算滿額贈</b><small>${esc(p.gwp.join('；').replace(/（\d+）/g,''))}</small></div>`;
   return '<div class="deal"><b class="dh">本月沒有件數折扣</b></div>'}
 const WIKI_URL='https://xsos32-design.github.io/chocolatewiki/';
+const smallImg=w=>w[3]?`thumb/${w[0].slice(0,12)}.webp`:w[4]||'';
 function thumbs(c,limit){
-  const W=window.WIKI||{};const hits=(c.products||[]).map(x=>W[String(x.code).slice(0,12)]).filter(Boolean);
+  const W=window.WIKI||{};const hits=(c.products||[]).map(x=>W[String(x.code).slice(0,12)]||[String(x.code),'',x.name||'',0,'']);
   if(!hits.length)return '';
-  const one=(w,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(w[4]||(w[3]?'thumb/'+w[0].slice(0,12)+'.webp':''))}" data-code="${esc(w[0])}" data-cap="${esc(w[1]+'　'+w[2])}" aria-label="${esc(w[2])}">${pbadge(promoOf(w[0]))}${w[3]?`<img src="thumb/${w[0].slice(0,12)}.webp" alt="" loading="lazy">`:`<b>${esc(w[1])}</b>`}</button>`;
+  const one=(w,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(w[4]||(w[3]?'thumb/'+w[0].slice(0,12)+'.webp':''))}" data-code="${esc(w[0])}" data-cap="${esc(w[1]+'　'+w[2])}" aria-label="${esc(w[2])}">${pbadge(promoOf(w[0]))}${smallImg(w)?`<img src="${esc(smallImg(w))}" alt="" loading="lazy">`:`<b>${esc(w[1]||'無照片')}</b>`}</button>`;
   const n=limit||hits.length,more=hits.length-n;
   return `<span class="th">${hits.map((w,i)=>one(w,i>=n)).join('')}${more>0?`<button type="button" class="more" data-expand>+${more}</button>`:''}</span>`;
 }
@@ -92,7 +104,7 @@ function comboBlock(rows){
   rows.forEach(r=>(r.c.products||[]).forEach(x=>{const p=promoOf(x.code),w=W[String(x.code).slice(0,12)];const it={x,p,w,r};if(p&&p.tier)(by[p.tier]=by[p.tier]||[]).push(it);else none.push(it)}));
   const order=['T0','T1','A2','T2','T3','FIX'].filter(t=>by[t]);
   if(!order.length)return '';
-  const card=it=>{const big=it.w?(it.w[4]||(it.w[3]?'thumb/'+it.w[0].slice(0,12)+'.webp':'')):(it.p.img||'');const sm=it.w&&it.w[3]?'thumb/'+it.w[0].slice(0,12)+'.webp':(it.p.img||'');const nm=it.p.name||it.x.name;
+  const card=it=>{const big=it.w?(it.w[4]||(it.w[3]?'thumb/'+it.w[0].slice(0,12)+'.webp':'')):(it.p.img||'');const sm=it.w&&smallImg(it.w)||it.p.img||'';const nm=it.p.name||it.x.name;
     return `<button type="button" class="cb" data-code="${esc(it.x.code)}" data-big="${esc(big)}" data-cap="${esc((it.p.no||'')+'　'+nm+'　$'+fmt(it.p.price)+(it.p.sale?' → $'+fmt(it.p.sale):''))}">${sm?`<img src="${esc(sm)}" alt="" loading="lazy">`:`<b>${esc(it.p.no||'')}</b>`}<span class="cn">${esc(nm)}</span><span class="cp">${it.p.tier==='FIX'?`<s>$${fmt(it.p.price)}</s> <b>$${fmt(it.p.sale)}</b>`:'$'+fmt(it.p.price)}</span><span class="cc ${it.r.gap<=2?'near':''}">${esc(it.r.c.short)}・差${it.r.gap}</span></button>`};
   const ex=(t,list)=>{if(t==='FIX'||list.length<1)return '';const ps=list.map(i=>i.p.price).sort((a,b)=>a-b);const p2=(ps[0]+(ps[1]||ps[0])),r2=list[0].p.r2,r3=list[0].p.r3;let s='';if(r2)s+=`例：買 2 件（$${fmt(p2)}）→ <b>$${fmt(p2*r2)}</b>，省 ${fmt(p2*(1-r2))}`;if(r3){const p3=p2+(ps[2]||ps[ps.length-1]);s+=`；3 件（$${fmt(p3)}）→ <b>$${fmt(p3*r3)}</b>，省 ${fmt(p3*(1-r3))}`}return s?`<p class="cx">${s}</p>`:''};
   return `<details class="combo"><summary><b>搭配就有折扣</b>${order.map(t=>`<span class="pb ${TCLS[t]}">${t==='FIX'?'單件特價':TBADGE[t]}（${by[t].length} 項）</span>`).join('')}</summary><p class="note" style="margin-top:4px">同一個顏色可跨品牌、跨活動混搭；不同顏色不能互湊</p>`+order.map(t=>{const list=by[t];const camps=[...new Set(list.map(i=>i.r.c.short))];return `<div class="cg ${TCLS[t]}"><div class="cgh"><b>${esc(window.PROMO.TL[t]||t)}</b><span>${list.length} 項・${camps.map(esc).join('＋')}</span></div>${ex(t,list)}<div class="cl">${list.sort((a,b)=>a.r.gap-b.r.gap).map(card).join('')}</div></div>`}).join('')+(none.length?`<p class="note">Push 活動裡另有 ${none.length} 項本月沒有件數折扣${none.some(i=>i.p&&i.p.gwp&&i.p.gwp.length)?'（部分只吃滿額贈）':''}。</p>`:'')+((window.PROMO.sgwp||[]).length?`<details><summary>滿額贈（可累送）</summary>${window.PROMO.sgwp.map(g=>`<div class="sm" style="padding:4px 0">${esc(g.brands.join('／'))}：${esc(g.text.replace(/（\d+）/g,''))}</div>`).join('')}</details>`:'')+'</details>';
