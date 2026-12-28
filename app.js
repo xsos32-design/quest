@@ -60,7 +60,7 @@ if(!window.PROMO_LOADING){window.PROMO_LOADING=1;(async()=>{
 function syncWiki(){fetch('/chocolatewiki/',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(h=>{
   const m=h.match(/<script id="DATA" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const W=window.WIKI=window.WIKI||{};let ch=0;
   JSON.parse(m[1]).P.forEach(p=>{if(!p.code)return;const k=String(p.code).slice(0,12),o=W[k],big=p.photo?new URL(p.photo,WIKI_URL).href:'',nm=p.nameZh||p.nameEn||'';
-    const n=[String(p.code),p.no||'',nm,o&&o[3]&&(!big||o[4]===big)?1:0,big||(o&&o[4])||''];if(!o||n.some((v,i)=>v!==o[i])){W[k]=n;ch++}});
+    const n=[String(p.code),p.no||'',nm,o&&o[3]&&(!big||o[4]===big)?1:0,big||(o&&o[4])||'',p.sale||p.pv||0];if(!o||n.some((v,i)=>v!==o[i])){W[k]=n;ch++}});
   window.WIKI_SYNC=ch;const lb=document.getElementById('lb');if(ch&&!(lb&&!lb.hidden))render()}).catch(()=>{})}
 setTimeout(syncWiki,2500);
 const promoOf=code=>window.PROMO&&window.PROMO.map[String(code).slice(0,12)]||null;
@@ -419,15 +419,46 @@ function viewMe(){
 }
 
 /* ================= 每月促銷 ================= */
-let promoKind=store.get('pk')||'wine',promoCol=0,promoSort=store.get('pso')||'near';
+let promoKind='owe',promoCol=0,promoSort=store.get('pso')||'near';
+/* ================= 促銷項目 → 商品卡（酒類圖鑑／巧克力圖鑑） ================= */
+const LIQ_URL='https://xsos32-design.github.io/dutyliquorwiki/';
+const CHOC_CODES={'SOUVENIR Biscuits 20PCS':['273270601191'],'SOUVENIR 3x4 Multipack TW':['273270601190'],'Mini Chocolate Bar Bag':['273270730030'],'Famous Irish Mini Chocbar':['273270730031']};
+const CHOC_PRE={GODIVA:'2732706',LINDT:'2732713'};
+const nrm=x=>String(x).replace(/[\s\/／]/g,'').toLowerCase();
+const liqOk=()=>window.LIQ&&window.LIQ.p.indexOf(`${Y}/${M}/`)===0;
+function prodsOf(m){
+  if(m.kind==='wine'){const k=nrm(m.name);return liqOk()?window.LIQ.items.filter(x=>k.includes(nrm(x[1]))).map(x=>({nm:x[3],sub:x[1],pr:x[4],img:x[5],href:LIQ_URL+'#'+x[2],tags:(x[6]||[]).map(t=>`<em class="pb t85">${esc(t)}</em>`).join('')})):[]}
+  const W=window.WIKI||{},mk=k=>{const w=W[k],p=promoOf(k);if(!w)return null;return {nm:w[2],sub:w[1],pr:p&&p.tier==='FIX'?p.sale:(p&&p.price)||w[5]||0,img:smallImg(w),href:WIKI_URL+'#c'+w[0],tags:p&&p.tier?(p.tier==='FIX'?'<em class="pb tfx">單件特價</em>':`<em class="pb ${TCLS[p.tier]||''}">${esc(TBADGE[p.tier]||p.tlabel)}</em>`):'',deal:!!(p&&p.tier)}};
+  if(CHOC_CODES[m.name])return CHOC_CODES[m.name].map(mk).filter(Boolean);
+  const pre=CHOC_PRE[m.name]||(/^07/.test(m.name)?'27':null);if(!pre)return [];
+  return Object.keys(W).filter(k=>k.startsWith(pre)&&promoOf(k)).map(mk).filter(x=>x&&x.pr).sort((x,y)=>y.deal-x.deal||y.pr-x.pr);
+}
+const moreLink=m=>m.kind==='choc'&&(CHOC_PRE[m.name]||/^07/.test(m.name))?`<a class="mlk" target="_blank" rel="noopener" href="https://xsos32-design.github.io/chocolatepromo/">看${CHOC_PRE[m.name]?esc(m.name):'全部巧克力'}這個月的折扣 ›</a>`:'';
+// 金額目標：這一項要再賣幾個（原價約略算）；數量目標：直接寫還差幾個
+const needTxt=(x,gap,unit)=>gap>0&&unit==='元'&&x.pr?`再賣 ${Math.ceil(gap/x.pr)} 個就達標`:'';
+function prodStrip(m,gap){const all=prodsOf(m),ps=all.slice(0,12);if(!ps.length)return moreLink(m)||`<p class="note">這項還沒有對到商品卡</p>`;
+  return `<div class="cl">${ps.map(x=>`<a class="cb" target="_blank" rel="noopener" href="${esc(x.href)}">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy">`:'<b>無照片</b>'}<span class="cn">${esc(x.nm)}</span><span class="cp">${x.pr?'$'+fmt(x.pr):''}</span>${x.tags}${needTxt(x,gap,m.unit)?`<span class="cc near">${needTxt(x,gap,m.unit)}</span>`:''}<span class="clk">看商品卡 ›</span></a>`).join('')}</div>${moreLink(m)}`}
+function prodList(m,gap){const all=prodsOf(m);if(!all.length)return moreLink(m)?`<div class="card">${moreLink(m)}</div>`:'';if(all.length>6)return `<div class="card"><h2>可以賣這些<small>有折扣的排前面</small></h2>${prodStrip(m,gap)}</div>`;
+  return `<div class="card"><h2>${all.length>1?'賣這些都算':'就是賣這個'}<small>點了看商品卡</small></h2>${all.map(x=>`<a class="pc" target="_blank" rel="noopener" href="${esc(x.href)}">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy">`:'<b>無照片</b>'}<span><b>${esc(x.nm)}</b><small>${esc(x.sub)}</small><span class="pcp">${x.pr?'$'+fmt(x.pr):''} ${x.tags}</span></span><i>商品卡 ›</i></a>`).join('')}</div>`}
+/* 酒類品項、照片、售價、折扣：開促銷分頁時跟酒類圖鑑同步一次 */
+function syncLiq(){if(window.LIQ_SYNC)return;window.LIQ_SYNC=1;const g=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r});
+  Promise.all([g('/dutyliquorwiki/').then(r=>r.text()),g('/dutyliquorwiki/search.json').then(r=>r.json())]).then(([h,S])=>{
+    const m=h.match(/<script id="SHPRESET" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const d=JSON.parse(m[1]);if(String(d.period).indexOf(`${Y}/${M}/`)!==0)return;
+    const by={},dc={};S.items.forEach(i=>{if(i.s==='w')by[i.i]=i});(d.disc||[]).forEach(q=>q.items.forEach(i=>{const id=i[i.length-1];(dc[id]=dc[id]||[]).push(q.grp)}));
+    const nw={p:d.period,items:[].concat(...d.targets.map(t=>t.items.map(([c,n,id])=>{const x=by[id]||{};return [c,n,id,x.n||n,x.p||0,x.g||'',dc[id]||[]]})))};
+    window.LIQ_SYNC=2;if(JSON.stringify(nw)!==JSON.stringify(window.LIQ)){window.LIQ=nw;if(tab==='promo')render()}}).catch(()=>{window.LIQ_SYNC=0})}
 function viewPromo(){
   const kinds=[['wine','酒類'],['choc','巧克力']].filter(([k])=>metrics.some(m=>m.kind===k));
   if(!kinds.length)return '<div class="card"><p class="empty">本月沒有促銷項目資料</p></div>';
+  syncLiq();
+  const owe=me?metrics.filter(m=>m.pt>0).map(m=>{const a=val(me,m.col);return {...m,a,gap:Math.max(0,m.pt-a)}}).filter(m=>m.gap).sort((x,y)=>y.a/y.pt-x.a/x.pt||x.gap*(x.unit==='元'?0:1)-y.gap*(y.unit==='元'?0:1)):[];
+  if(owe.length)kinds.unshift(['owe','我還欠的']);
   if(!kinds.some(([k])=>k===promoKind))promoKind=kinds[0][0];
-  const list=metrics.filter(m=>m.kind===promoKind);
-  const kindBar=`<div class="seg kind">${kinds.map(([k,l])=>`<button data-pk="${k}" data-k="${k}" aria-pressed="${promoKind===k}">${l}（${metrics.filter(x=>x.kind===k).length}）</button>`).join('')}</div>`;
+  const list=promoKind==='owe'?metrics:metrics.filter(m=>m.kind===promoKind);
+  const kindBar=`<div class="seg kind">${kinds.map(([k,l])=>`<button data-pk="${k}" data-k="${k}" aria-pressed="${promoKind===k}">${l}（${k==='owe'?owe.length:metrics.filter(x=>x.kind===k).length}）</button>`).join('')}</div>`;
   if(!list.some(m=>m.col===promoCol)){
     promoCol=0;
+    if(promoKind==='owe')return `${kindBar}${owe.map(m=>`<div class="card owe"><h2>${esc(shortName(m.name))}<small class="bad">還差 ${fmt(m.gap)} ${m.unit}</small></h2><span class="pb2"><i style="width:${clamp(m.a/m.pt*100)}%"></i></span><div class="pm"><span>我 ${fmt(m.a)}／${fmt(m.pt)} ${m.unit}${m.name.includes(' / ')?'・賣下面任一款都算':''}</span><button type="button" class="go" data-pcol="${m.col}">看排名 ›</button></div>${prodStrip(m,m.gap)}</div>`).join('')}<p class="note">最接近達標的排前面。點商品直接開商品卡。資料到 ${md(rep.through)}。${owe.some(m=>m.unit==='元')?'「再賣幾個」用原價約略算，有打折會再多一點。':''}</p>`;
     const its=list.map(m=>{const tot=data.people.reduce((s,p)=>s+(p.values[m.col]||0),0),ct=m.combinedTarget||0,a=me?val(me,m.col):0;
       const rk=me?1+data.people.filter(p=>(p.values[m.col]||0)>a).length:0;
       return {...m,tot,ct,a,rk,r:m.pt?a/m.pt:-1,gr:ct?tot/ct:-1,hit:m.pt?data.people.filter(p=>(p.values[m.col]||0)>=m.pt).length:0}});
@@ -449,11 +480,11 @@ function viewPromo(){
   if(hasT)rows.forEach(r=>r.extra=title(r.v,m.pt));
   const mv=me?val(me,m.col):0;
   {const h=rows.filter(r=>r.v>0);RANK={fn:`${M}月促銷_${shortName(m.name)}`,title:`${M} 月促銷・${shortName(m.name)}`,sub:`${gLab()}・資料到 ${md(rep.through)}${hasT?`・每人目標 ${fmt(m.pt)} ${m.unit}・${hit} 人達標`:''}`,vh:'實績',sh:hasT?'達成率':'',rows:h.map(r=>({n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:r.v,t:fmt(r.v)+' '+m.unit,s:hasT?(r.v/m.pt*100).toFixed(0)+'%':'',c:hasT&&r.v>=m.pt?'#5fd49a':'#c4ccd8'})),foot:rows.length>h.length?`另有 ${rows.length-h.length} 人還沒有業績`:''}}
-  return `<button type="button" class="back" data-pcol="0">‹ 全部${promoKind==='wine'?'酒類':'巧克力'}項目</button>
-  ${m.name.includes(' / ')?`<p class="note" style="margin:0 2px 8px">包含：${esc(m.name.split(' / ').join('、'))}</p>`:''}
+  return `<button type="button" class="back" data-pcol="0">‹ ${promoKind==='owe'?'我還欠的項目':promoKind==='wine'?'全部酒類項目':'全部巧克力項目'}</button>
   <div class="card"><h2>${esc(shortName(m.name))}<small>${hasT?`每人目標 ${fmt(m.pt)} ${m.unit}`:'本月未設個人目標'}</small></h2>
   ${me&&hasT?`<p class="note" style="margin:0 2px 8px">我 ${fmt(mv)}／${fmt(m.pt)} ${m.unit}・${mv>=m.pt?'<span class="okc">已達標</span>':`<span class="bad">還差 ${fmt(m.pt-mv)} ${m.unit}</span>`}</p>`:''}
   ${ct?`${kpis([{l:'兩組累計',v:fmt(tot)},{l:'達成率',v:pct(tot,ct),c:tot>=ct?'ok':''},{l:'月底預估',v:pct(proj(tot),ct),c:proj(tot)>=ct?'ok':'bad'}])}${bar(tot,ct,true)}<p class="note">兩組目標 ${fmt(ct)} ${m.unit}${gap?` · 尚差 ${fmt(gap)}${remain?`，${M}/${D} 之後還有 ${remain} 天，兩組平均每天要 ${fmt(perDay(gap))}`:''}`:' · <span class="okc">已達標</span>'}</p>`:kpis([{l:'兩組累計',v:fmt(tot)+' '+m.unit},{l:'有銷售人數',v:data.people.filter(p=>p.values[m.col]).length+' 人'},{l:'月底預估',v:fmt(proj(tot))}])}</div>
+  ${prodList(m,me&&hasT?Math.max(0,m.pt-mv):0)}
   <div class="card">${groupBtns()}${RBTN}<h2>個人排名<small>${hasT?`達標 ${hit}／${rows.length} 人`:`${rows.length} 人`}</small></h2>
   ${rankTable(rows,hasT?[{h:'實績',f:r=>`<b>${fmt(r.v)}</b>`},{h:'達成',f:r=>`<span class="${r.v>=m.pt?'okc':''}">${pct(r.v,m.pt)}</span><div class="mini ${r.v>=m.pt?'ok':''}"><i style="width:${clamp(r.v/m.pt*100)}%"></i></div>`}]:[{h:'實績',f:r=>`<b>${fmt(r.v)}</b> ${m.unit}`}])}</div>`;
 }
@@ -716,9 +747,9 @@ document.addEventListener('click',e=>{
   if('shot' in d){if(me)openShot(me);return}
   if('copy' in d){const t=window.COPYTXT||'';const done=()=>{b.textContent='✓ 已複製';setTimeout(()=>{b.textContent='複製排名文字'},1600)};const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();return}
   if(d.cal){calSel=calSel===Number(d.cal)?null:Number(d.cal);render();return}
-  if(d.pgo!=null){const c=Number(d.pgo);if(c){const m=metrics.find(x=>x.col===c);promoKind=m.kind;store.set('pk',promoKind)}promoCol=c;tab='promo';store.set('tab',tab);render();window.scrollTo(0,0);return}
+  if(d.pgo!=null){const c=Number(d.pgo);if(c){const m=metrics.find(x=>x.col===c);promoKind=me&&m.pt>val(me,c)?'owe':m.kind}else promoKind='owe';promoCol=c;tab='promo';store.set('tab',tab);render();window.scrollTo(0,0);return}
   if(d.pcol!=null){promoCol=Number(d.pcol);render();window.scrollTo(0,0);return}
-  if(d.tab){tab=d.tab;promoCol=0;store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
+  if(d.tab){tab=d.tab;promoCol=0;if(d.tab==='promo')promoKind='owe';store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
   if(d.grp){groupPref.v=d.grp;store.set('grp',d.grp)}
   else if(d.pso){promoSort=d.pso;store.set('pso',d.pso)}
   else if(d.pk){promoCol=0;promoKind=d.pk;store.set('pk',d.pk)}
