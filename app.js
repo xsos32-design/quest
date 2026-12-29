@@ -18,7 +18,7 @@ const md=s=>s.slice(5).replace('-','/');
 const GN={1:'一組',2:'二組'},STORE={1:'2140',2:'2153'};
 
 /* ---------- 名單 ---------- */
-const ALIAS={'陳怡（人予）':'陳怡伃'};
+const ALIAS=(window.STAFF&&STAFF.alias)||{}; // 名單只放在 rollcall/staff.js
 const roster=data.people.map(p=>({id:p.id,name:p.name,group:p.group}));
 const byName=Object.fromEntries(roster.map(p=>[p.name,p]));
 let me=store.get('me');if(!byName[me])me='';
