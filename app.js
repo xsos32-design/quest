@@ -314,6 +314,7 @@ function battleCard(name){
   ${LF.gone.length?`<p class="note bad" style="margin-top:0">${goneTxt(LF.gone)}</p>`:''}
   ${near.length?`<div class="bl"><i>拿券</i><span>${near.map(r=>`<button class="go" data-go="${r.i}">${esc(r.c.short)}</button> 再 <b>${r.gap}</b> 個 ${tierOf(r.c)}`).join('　')}</span></div>`:''}
   ${pAll.length?`<div class="bl"><i>促銷</i><span>${pr.map(x=>`<span class="pl"><button class="go" data-pgo="${x.col}">${esc(shortName(x.name))}</button> 再 <b>${fmt(x.gap)}</b> ${x.unit}</span>`).join('')}<button class="go all" data-pgo="0">已達標 ${pDone}／${pAll.length} 項，看全部 ›</button></span></div>`:''}
+  ${(()=>{const w=wineMine(name),o=w.filter(x=>x.gap).sort((x,y)=>y.r-x.r).slice(0,2);return w.length?`<div class="bl"><i>酒獎</i><span>${o.map(x=>`<span class="pl"><button class="go" data-wgo="${x.i}">${esc(wName(x.a))}</button> 再 <b>${fmt(x.gap)}</b> 元，拿 ${fmt(x.a.reward)} 元</span>`).join('')}<button class="go all" data-wgo="-1">已達標 ${w.filter(x=>!x.gap).length}／${w.length} 項，看全部 ›</button></span></div>`:''})()}
   <button type="button" class="cpy" data-shot style="margin:10px 0 0">產生我的戰報圖（可存相簿、分享）</button>
   <p class="note">凌晨 6 點前算前一天的班。「要賣到」＝還差的金額照剩下班次的符號權值分配（估計）。色塊＝這個活動多數商品的折扣檔。</p></div>`;
 }
@@ -444,6 +445,7 @@ function prodList(m,gap){const all=prodsOf(m);if(!all.length)return moreLink(m)?
 const zoneTxt=t=>/籍顧客限定$/.test(t)?t.replace('顧客限定','')+(window.LIQ.zone&&window.LIQ.zp===window.LIQ.p?'：'+window.LIQ.zone:'才有折扣'):t;
 function syncLiq(){if(window.LIQ_SYNC)return;window.LIQ_SYNC=1;const g=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r});
   Promise.all([g('/dutyliquorwiki/').then(r=>r.text()),g('/dutyliquorwiki/search.json').then(r=>r.json()),g('/promotion/').then(r=>r.text()).catch(()=>'')]).then(([h,S,pm])=>{
+    const lc=Object.assign({},window.LIQC),sn={};S.items.forEach(i=>{if(i.s==='w')(String(i.q||'').match(/\b28\d{10,11}\b/g)||[]).forEach(c=>{const k=c.slice(0,12);if(!sn[k]){sn[k]=1;lc[k]=[i.i,i.n,i.p||0,i.g||'']}})});window.LIQC=lc;if(tab==='bonus')render();
     const m=h.match(/<script id="SHPRESET" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const d=JSON.parse(m[1]);if(String(d.period).indexOf(`${Y}/${M}/`)!==0)return;
     const by={},dc={};S.items.forEach(i=>{if(i.s==='w')by[i.i]=i});(d.disc||[]).forEach(q=>q.items.forEach(i=>{const id=i[i.length-1];(dc[id]=dc[id]||[]).push(q.grp)}));
     const nw={p:d.period,items:[].concat(...d.targets.map(t=>t.items.map(([c,n,id])=>{const x=by[id]||{};return [c,n,id,x.n||n,x.p||0,x.g||'',dc[id]||[]]})))};
@@ -491,12 +493,43 @@ function viewPromo(){
   ${rankTable(rows,hasT?[{h:'實績',f:r=>`<b>${fmt(r.v)}</b>`},{h:'達成',f:r=>`<span class="${r.v>=m.pt?'okc':''}">${pct(r.v,m.pt)}</span><div class="mini ${r.v>=m.pt?'ok':''}"><i style="width:${clamp(r.v/m.pt*100)}%"></i></div>`}]:[{h:'實績',f:r=>`<b>${fmt(r.v)}</b> ${m.unit}`}])}</div>`;
 }
 
+/* ================= 酒類獎金：單月滿額拿獎金（個人實績即時讀原站） ================= */
+const WINE=(()=>{try{const W=wineActivities,ds=W.flatMap(a=>a.people.flatMap(p=>p.records.map(r=>r.date))).sort(),to=ds[ds.length-1]||'';return to.slice(0,7)===rep.through.slice(0,7)?{acts:W,to}:null}catch(e){return null}})();
+let wineIdx=null;
+const wName=a=>a.name.replace(/\s*指定\s*(\d+)\s*款/,' 指定 $1 款');
+const wOf=(a,n)=>{const p=a.people.find(x=>x.name===n);return p?p.amount:0};
+function wineMine(n){return WINE?WINE.acts.map((a,i)=>{const v=wOf(a,n);return {i,a,v,gap:Math.max(0,a.target-v),r:v/a.target}}):[]}
+function wineProds(a){const L=window.LIQC||{};return a.products.map(p=>{const w=L[p.code],u=Math.max(0,...a.people.flatMap(q=>q.records.filter(r=>String(r.sku).indexOf(p.code)===0&&r.qty>0).map(r=>r.amount/r.qty)));return {nm:w?w[1]:p.name,sub:p.name,pr:(w&&w[2])||Math.round(u),img:w?w[3]:'',href:w?LIQ_URL+'#'+w[0]:''}})}
+function viewWineOne(){
+  const a=WINE.acts[wineIdx],v=me?wOf(a,me):0,gap=Math.max(0,a.target-v),mp=me&&a.people.find(x=>x.name===me),rec=mp?[...mp.records].sort((x,y)=>x.date<y.date?1:-1):[];
+  const tot=a.people.reduce((s,p)=>s+p.amount,0),g=[1,2].map(n=>a.people.filter(p=>p.group===n).reduce((s,p)=>s+p.amount,0));
+  const rows=a.people.filter(p=>inGroup(p.group)).map(p=>({name:p.name,group:p.group,v:p.amount})).sort((x,y)=>y.v-x.v),hit=rows.filter(r=>r.v>=a.target).length,h=rows.filter(r=>r.v>0);
+  RANK={fn:`${M}月酒類獎金_${wName(a)}`,title:`${M} 月酒類獎金・${wName(a)}`,sub:`${gLab()}・資料到 ${md(WINE.to)}・滿 ${fmt(a.target)} 元拿 ${fmt(a.reward)} 元・${hit} 人達標`,vh:'實售',sh:'達成率',rows:h.map(r=>({n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:r.v,t:fmt(r.v),s:(r.v/a.target*100).toFixed(0)+'%'})),foot:`單月累計滿 ${fmt(a.target)} 元，獎金 ${fmt(a.reward)} 元`};
+  const ps=wineProds(a);
+  return `<button type="button" class="back" data-wi="-1">‹ 全部酒類獎金</button>
+  <div class="card"><h2>${esc(wName(a))}<small>滿 ${fmt(a.target)} 元拿 ${fmt(a.reward)} 元</small></h2>
+  ${me?`<p class="note" style="margin:0 2px 8px">我 ${fmt(v)}／${fmt(a.target)} 元・${gap?`<span class="bad">還差 ${fmt(gap)} 元</span>`:`<span class="okc">已達標，獎金 ${fmt(a.reward)} 元</span>`}</p><span class="pb2 ${gap?'':'ok'}"><i style="width:${clamp(v/a.target*100)}%"></i></span>`:''}
+  ${rec.length?`<div class="h3">我賣出的</div>${rec.map(r=>`<div class="row"><div class="l"><b>${esc(r.product)}</b><span class="sm">${md(r.date)}・${r.qty} 瓶</span></div><b>${fmt(r.amount)}</b></div>`).join('')}`:''}</div>
+  <div class="card"><h2>${ps.length>1?'賣這些都算':'就是賣這個'}<small>點了看商品卡</small></h2>${ps.map(x=>`<${x.href?`a target="_blank" rel="noopener" href="${esc(x.href)}"`:'div'} class="pc">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy">`:'<b>無照片</b>'}<span><b>${esc(x.nm)}</b><small>${esc(x.sub)}</small><span class="pcp">${x.pr?'$'+fmt(x.pr):''}${me&&gap&&x.pr?` <em class="need">再賣 ${Math.ceil(gap/x.pr)} 瓶就達標</em>`:''}</span></span>${x.href?'<i>商品卡 ›</i>':''}</${x.href?'a':'div'}>`).join('')}${me&&gap?'<p class="note">「再賣幾瓶」用定價約略算，有打折會再多一點。</p>':''}</div>
+  <div class="card">${groupBtns()}${RBTN}<h2>個人排名<small>達標 ${hit}／${rows.length} 人</small></h2>${kpis([{l:'兩組合計',v:fmt(tot)},{l:'一組',v:fmt(g[0])},{l:'二組',v:fmt(g[1])}])}
+  ${rankTable(rows,[{h:'實售',f:r=>`<b>${fmt(r.v)}</b>`},{h:'達成',f:r=>`<span class="${r.v>=a.target?'okc':''}">${pct(r.v,a.target)}</span><span class="sm">${r.v>=a.target?`拿 ${fmt(a.reward)} 元`:`差 ${fmt(a.target-r.v)}`}</span>`}])}<p class="note">二期入境夜一、二組，全區各倉庫實售，${M}/1–${md(WINE.to)}。</p></div>`;
+}
+function wineList(){
+  if(!WINE)return '';const its=wineMine(me).sort((x,y)=>(x.gap?0:1)-(y.gap?0:1)||y.r-x.r),got=its.filter(x=>!x.gap).reduce((s,x)=>s+x.a.reward,0);if(!me)its.sort((x,y)=>x.i-y.i);
+  return `<div class="card"><h2>單月滿額拿獎金<small>${me?`我達標 ${its.filter(x=>!x.gap).length}／${its.length} 項，獎金 ${fmt(got)} 元`:'到「我的」選名字可看自己進度'}</small></h2>
+  ${its.map(x=>`<button type="button" class="pi" data-wi="${x.i}"><span class="pn"><b>${esc(wName(x.a))}</b>${me?`<em class="tag ${x.gap?'no':'ok'}">${x.gap?`我差 ${fmt(x.gap)} 元`:'我已達標'}</em>`:''}</span>${me?`<span class="pb2 ${x.gap?'':'ok'}"><i style="width:${clamp(x.r*100)}%"></i></span>`:''}
+  <span class="pm"><span>滿 ${fmt(x.a.target)} 元拿 <b>${fmt(x.a.reward)}</b> 元${me?`・我 ${fmt(x.v)}`:''}</span><span>${x.a.people.filter(p=>p.amount>=x.a.target).length} 人達標　›</span></span></button>`).join('')}
+  <p class="note">點任一項看商品卡、我賣出的明細和排名。資料到 ${md(WINE.to)}。</p></div>`;
+}
 /* ================= Push money ================= */
 let pushIdx=store.get('pi')||'all';
 function viewWhisky(){
-  const W=window.WHISKY;if(!W)return '<div class="card"><p class="empty">沒有酒類獎勵資料</p></div>';
-  return `<div class="card"><h2>高單價酒類獎勵<small>${W.month.slice(5)} 月・共 ${W.groups.reduce((n,g)=>n+g.items.length,0)} 品項</small></h2><p class="note">獎金類為現金獎勵；Macallan／Royal Salute 為贈酒。黃色＝原表紅字項目。</p></div>`+
-  W.groups.map(g=>`<div class="card wk${g.red?' red':''}"><h2>${esc(g.brand)}</h2><div class="rule">${esc(g.rule)}</div>${g.note?`<p class="note">※ ${esc(g.note)}</p>`:''}${g.items.map(([c,n])=>`<div class="row"><div class="l"><b>${esc(n)}</b><span class="sm">${esc(c)}</span></div></div>`).join('')}</div>`).join('');
+  syncLiq();if(WINE&&wineIdx!=null&&WINE.acts[wineIdx])return viewWineOne();
+  const W=window.WHISKY&&window.WHISKY.month===rep.through.slice(0,7)?window.WHISKY:null,L=window.LIQC||{};
+  if(!W&&!WINE)return '<div class="card"><p class="empty">這個月還沒有酒類獎金資料</p></div>';
+  const gs=W?W.groups.filter(g=>!(WINE&&/單月銷售累計滿/.test(g.rule))):[];
+  return wineList()+(gs.length?`<div class="card"><h2>賣一瓶就有獎<small>共 ${gs.reduce((n,g)=>n+g.items.length,0)} 款</small></h2><p class="note">獎金類為現金獎勵；Macallan／Royal Salute 為贈酒。</p></div>`:'')+
+  gs.map(g=>`<div class="card wk${g.red?' red':''}"><h2>${esc(g.brand)}</h2><div class="rule">${esc(g.rule)}</div>${g.note?`<p class="note">※ ${esc(g.note)}</p>`:''}${g.items.map(([c,n])=>{const w=L[c.slice(0,12)];return w?`<a class="pc" target="_blank" rel="noopener" href="${esc(LIQ_URL+'#'+w[0])}">${w[3]?`<img src="${esc(w[3])}" alt="" loading="lazy">`:'<b>無照片</b>'}<span><b>${esc(w[1])}</b><small>${esc(n)}・${esc(c)}</small><span class="pcp">${w[2]?'$'+fmt(w[2]):''}</span></span><i>商品卡 ›</i></a>`:`<div class="row"><div class="l"><b>${esc(n)}</b><span class="sm">${esc(c)}</span></div></div>`}).join('')}</div>`).join('');
 }
 function viewPush(){
   const vouch=(it)=>Math.floor(it.qty/campaigns[it.activity].threshold);
@@ -703,7 +736,7 @@ let salesSub=store.get('ssub')||'perf',bonusSub=store.get('bsub')||'push';if(sal
 function subBar(key,cur,items){return `<div class="sub">${items.map(([v,l])=>`<button data-${key}="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`}
 function viewSalesWrap(){return subBar('ssub',salesSub,[['perf','個人業績'],['cmp','每人比較'],['sym','符號均值']])+(salesSub==='sym'?viewSym():salesSub==='cmp'?viewCmp():viewSales())}
 function viewBonus(){
-  const items=[['push','Push money'],...(window.WHISKY?[['wk','酒類獎金']]:[]),...(DEWARS_ON?[['dewars','帝王']]:[]),...(KING_ON?[['king','經營王']]:[])];
+  const items=[['push','Push money'],...(window.WHISKY||WINE?[['wk','酒類獎金']]:[]),...(DEWARS_ON?[['dewars','帝王']]:[]),...(KING_ON?[['king','經營王']]:[])];
   if(!items.some(([v])=>v===bonusSub))bonusSub='push';
   const body={push:viewPush,wk:viewWhisky,dewars:viewDewars,king:viewKing}[bonusSub]();
   return subBar('bsub',bonusSub,items)+body;
@@ -750,8 +783,9 @@ document.addEventListener('click',e=>{
   if('copy' in d){const t=window.COPYTXT||'';const done=()=>{b.textContent='✓ 已複製';setTimeout(()=>{b.textContent='複製排名文字'},1600)};const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();return}
   if(d.cal){calSel=calSel===Number(d.cal)?null:Number(d.cal);render();return}
   if(d.pgo!=null){const c=Number(d.pgo);if(c){const m=metrics.find(x=>x.col===c);promoKind=me&&m.pt>val(me,c)?'owe':m.kind}else promoKind='owe';promoCol=c;tab='promo';store.set('tab',tab);render();window.scrollTo(0,0);return}
+  if(d.wgo!=null||d.wi!=null){const w=Number(d.wgo!=null?d.wgo:d.wi);wineIdx=w<0?null:w;if(d.wgo!=null){tab='bonus';bonusSub='wk';store.set('tab',tab);store.set('bsub',bonusSub)}render();window.scrollTo(0,0);return}
   if(d.pcol!=null){promoCol=Number(d.pcol);render();window.scrollTo(0,0);return}
-  if(d.tab){tab=d.tab;promoCol=0;if(d.tab==='promo')promoKind='owe';store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
+  if(d.tab){tab=d.tab;promoCol=0;wineIdx=null;if(d.tab==='promo')promoKind='owe';store.set('tab',tab);render.scroll=true;render();window.scrollTo(0,0);return}
   if(d.grp){groupPref.v=d.grp;store.set('grp',d.grp)}
   else if(d.pso){promoSort=d.pso;store.set('pso',d.pso)}
   else if(d.pk){promoCol=0;promoKind=d.pk;store.set('pk',d.pk)}
@@ -763,7 +797,7 @@ document.addEventListener('click',e=>{
   else if(d.ds){cfg.sort=d.ds;saveCfg()}
   else if(d.cfg){cfg[d.cfg]=cfg[d.cfg]?0:1;saveCfg();render();const c=document.querySelector('details.cfg');if(c)c.open=true;return}
   else if(d.ssub){salesSub=d.ssub;store.set('ssub',d.ssub)}
-  else if(d.bsub){bonusSub=d.bsub;store.set('bsub',d.bsub)}
+  else if(d.bsub){bonusSub=d.bsub;wineIdx=null;store.set('bsub',d.bsub)}
   else if(d.symm){symMetric=d.symm;store.set('symm',d.symm)}
   else if(d.ks){kingSku=d.ks;store.set('ks',d.ks)}
   else return;
