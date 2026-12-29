@@ -619,7 +619,8 @@ const ICON={"bonus":"<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2
 const svg=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 const TABS=[['me','我的'],['sales','業績'],['promo','每月促銷'],['bonus','獎金活動']];
 const KING_ON=typeof kingData!=='undefined'&&kingData.end>=rep.from&&kingData.through<kingData.end;   // 活動已結束或非本月就隱藏
-const DEWARS_ON=typeof dewarsData!=='undefined'&&dewarsData.through>=rep.from;
+// 酒類獎金裡已經有帝王時，不再另外放一頁
+const DEWARS_ON=typeof dewarsData!=='undefined'&&dewarsData.through>=rep.from&&!(WINE&&WINE.acts.some(x=>/帝王/.test(x.name)));
 const TABS_ON=TABS;
 
 /* ================= 日期／區間（月曆選單日或一段日子，每個人非菸合計） ================= */
