@@ -12,6 +12,8 @@ const rep=data.report;
 const [Y,M,D]=rep.through.split('-').map(Number);
 /* 日報常在還沒結完時截圖。前後兩天都有累計表的日子，以累計差為準更正日報；被改的人標 x，不顯示酒巧拆分 */
 const FIXED={};
+/* 個人目標以累計表為準（snap.js 的 tgt：[非菸, 含菸]），只列跟原站不同的人 */
+(window.SNAPS||[]).forEach(s=>{if(s.tgt&&s.through.slice(0,7)===rep.through.slice(0,7))salesPeople.forEach(p=>{const t=s.tgt[p.name];if(t){p.nonTarget=t[0];p.totalTarget=t[1]}})});
 (()=>{const D0=window.DAILY||{},S=(window.SNAPS||[]).filter(s=>s.through.slice(0,7)===rep.through.slice(0,7)).sort((p,q)=>p.through<q.through?-1:1);
   S.forEach((b,i)=>{const p=S[i-1],k=b.through,day=D0[k];if(!p||!day||Number(k.slice(8))-Number(p.through.slice(8))!==1)return;
     Object.keys(b.non).forEach(n=>{if(p.non[n]==null)return;const r=day[n]||[0,0,0],c=b.non[n]-p.non[n],t=b.tot&&p.tot&&p.tot[n]!=null?b.tot[n]-p.tot[n]:r[0]-r[1]-r[2]+c;
@@ -149,6 +151,8 @@ function snapsFor(name){
   if(live&&(!list.length||list[list.length-1].through<rep.through))list.push({through:rep.through,v:live.non,live:true});
   return list.filter(s=>s.through.slice(0,7)===rep.through.slice(0,7)).map(s=>({...s,day:Number(s.through.slice(8))}));
 }
+/* 沒有理想可算的人（整月 L9）：最新累計表＋之後的日報 */
+function nonAt(name){const l=snapsFor(name).pop();let a=l?l.v:0,upto=l?l.day:D;for(let d=upto+1;d<=monthDays;d++){const r=(window.DAILY||{})[dkey(d)];if(r){a+=r[name]?r[name][1]+r[name][2]:0;upto=d}}return {a,upto}}
 const dkey=d=>`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 /* 沒有日報的日子，自己用累計表算：後一張累計 − 前一張累計 − 中間有日報的天數。
    一段缺兩天以上時照班表分：只有一天上班就全算那天；都有上班才照符號權值拆（split，估計） */
@@ -302,11 +306,11 @@ function ticket(name){
 }
 function monthCard(name){
   const s=salesPeople.find(x=>x.name===name);if(!s)return '';const I=idealOf(name),TN=totNow(name),p=byName[name];
-  const nA=I?I.actual:s.non,nU=I?I.upto:D,nP=I&&I.idealNow?nA/I.idealNow*I.T:projDuty(name,nA,nU),tP=projDuty(name,TN.a,TN.upto,TN.base),gap=I?I.actual-I.idealNow:0;
+  const N0=nonAt(name),nA=I?I.actual:N0.a,nU=I?I.upto:N0.upto,nP=I&&I.idealNow?nA/I.idealNow*I.T:projDuty(name,nA,nU),tP=projDuty(name,TN.a,TN.upto,TN.base),gap=I?I.actual-I.idealNow:0;
   const rk=f=>[...salesPeople].filter(x=>x.group===p.group).sort((x,y)=>f(y)-f(x)).findIndex(x=>x.name===name)+1;
   const row=(lab,a,t,pj,mark,r,x)=>!t?`<div class="prog"><div class="ph"><span>${lab}</span><b class="num">${fmt(a)}</b></div><div class="pl2 mut"><span>這個月沒有設個人目標</span></div></div>`:`<div class="prog"><div class="ph"><span>${lab}</span><b class="num ${a>=t?'okc':''}">${pct(a,t)}</b></div><div class="bar ${a>=t?'ok':''}"><i style="width:${clamp(a/t*100)}%"></i>${mark?`<span class="fc" style="left:${clamp(mark/t*100)}%"></span>`:''}</div><div class="pl2"><span>${fmt(a)}／${fmt(t)}</span><span>${a>=t?'<b class="okc">已達標</b>':`還差 <b>${fmt(t-a)}</b>`}</span></div><div class="pl2 mut"><span>${x||''}</span><span>月底約 ${pct(pj,t)}，${GN[p.group]}第 ${r} 名</span></div></div>`;
   return `<section class="card"><h2>本月進度<small>到 ${M}/${Math.max(nU,TN.upto)}</small></h2>
-  ${row('非菸',nA,s.nonTarget,nP,I?I.idealNow:0,rk(x=>{const J=idealOf(x.name);return (J?J.actual:x.non)/(x.nonTarget||1)}),I?(gap>=0?`超前 <b class="okc">${fmt(gap)}</b>`:`落後 <b class="bad">${fmt(-gap)}</b>`):'')}
+  ${row('非菸',nA,s.nonTarget,nP,I?I.idealNow:0,rk(x=>{const J=idealOf(x.name);return (J?J.actual:nonAt(x.name).a)/(x.nonTarget||1)}),I?(gap>=0?`超前 <b class="okc">${fmt(gap)}</b>`:`落後 <b class="bad">${fmt(-gap)}</b>`):'')}
   ${row('含菸',TN.a,s.totalTarget,tP,0,rk(x=>totNow(x.name).a/(x.totalTarget||1)),'')}
   ${how('數字怎麼來的',`非菸進度條上的白線＝照你排到的符號，到今天應該賣到的位置；超前或落後就是跟白線比。符號越重要的班，分到的目標越多，L9 和休假不算。<br>月底約＝照目前每班平均推估到整月 ${dutyN(name,monthDays)} 班，是估計。票上的「要賣到」＝還差的金額分給剩下的班，凌晨 6 點前算前一天的班。`)}</section>`;
 }
@@ -329,9 +333,9 @@ function shotData(name){
   const I=idealOf(name),s=salesPeople.find(x=>x.name===name),p=byName[name]||{group:0};
   const rows=pushRows(name)||[],tv=rows.reduce((a,r)=>a+r.v,0);
   const items=metrics.filter(m=>m.pt>0),done=items.filter(m=>val(name,m.col)>=m.pt).length;
-  const act=I?I.actual:(s?s.non:0),T=s?s.nonTarget:0;
+  const act=I?I.actual:(s?nonAt(name).a:0),T=s?s.nonTarget:0;
   let symTxt='—';try{const S=symData('non',1),q=S.people.find(x=>x.name===name);if(q&&q.exp)symTxt=(q.act/q.exp*100).toFixed(0)+'%'}catch(e){}
-  const grp=salesPeople.filter(x=>x.group===p.group).map(x=>{const J=idealOf(x.name);return {n:x.name,r:x.nonTarget?(J?J.actual:x.non)/x.nonTarget:0}}).sort((a,b)=>b.r-a.r);
+  const grp=salesPeople.filter(x=>x.group===p.group).map(x=>{const J=idealOf(x.name);return {n:x.name,r:x.nonTarget?(J?J.actual:nonAt(x.name).a)/x.nonTarget:0}}).sort((a,b)=>b.r-a.r);
   return {name:ALIAS[name]||name,g:GN[p.group]||'',act,T,I,tv,done,n:items.length,symTxt,rank:grp.findIndex(x=>x.n===name)+1,gn:grp.length,upto:I?I.upto:D};
 }
 function makeShot(name){
@@ -544,7 +548,7 @@ function viewSales(){
   const segM=`<div class="seg">${[['total','含菸總業績'],['non','非菸業績']].map(([v,l])=>`<button data-sm="${v}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>`;
   let cal='';
   if(PU().length){if(k==='total'&&!SEL.m&&!PU().some(u=>u.from>=SEL.f&&u.to<=SEL.t))SEL=quick('last');if(!SEL.m&&(SEL.f<1||SEL.t>monthDays||SEL.f>SEL.t))SEL={m:1};cal=calCard();if(!SEL.m)return segM+cal+viewPeriod()}
-  const cur=p=>{if(k==='total')return totNow(p.name);const I=SC?idealOf(p.name):null;return I?{a:I.actual,upto:I.upto}:{a:p.non,upto:D}};
+  const cur=p=>{if(k==='total')return totNow(p.name);const I=SC?idealOf(p.name):null;return I?{a:I.actual,upto:I.upto}:nonAt(p.name)};
   const U=Math.max(D,...salesPeople.map(p=>cur(p).upto)),pjU=a=>a/U*monthDays;
   const tot=salesPeople.reduce((s,p)=>s+cur(p).a,0),tgt=salesTargets[1][k]+salesTargets[2][k];
   const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+cur(p).a,0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)} · 預估 ${pct(pjU(a),t)}</span>${bar(a,t,true,pjU(a))}</div><b class="num ${a>=t?'okc':''}">${pct(a,t)}</b></div>`}).join('');
@@ -703,7 +707,7 @@ function viewCmp(){
   const L=lastDay(),mx=Math.max(1,...series.flatMap(s=>s.pts.map(x=>x[1])))*1.08,W=340,H=150,P={l:40,r:8,t:10,b:20};
   const X=d=>P.l+(d-1)/Math.max(1,L-1)*(W-P.l-P.r),Yv=v=>H-P.b-v/mx*(H-P.t-P.b);
   const svgc=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${[0,.5,1].map(f=>{const v=mx*f/1.08;return `<line x1="${P.l}" x2="${W-P.r}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#2B3D5A"/><text x="${P.l-4}" y="${Yv(v)+3}" text-anchor="end" font-size="9" fill="#A3B3CB">${(v/1e4).toFixed(0)}萬</text>`}).join('')}${[1,Math.round(L/2),L].map(d=>`<text x="${X(d)}" y="${H-5}" text-anchor="${d===L?'end':d===1?'start':'middle'}" font-size="9" fill="#A3B3CB">${M}/${d}</text>`).join('')}${series.map(s=>`<path d="${s.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Yv(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${s.c}" stroke-width="2.5"/>`).join('')}</svg>`;
-  const kp=ppl.map(p=>{const a=p.I?p.I.actual:(p.s?p.s.non:0),t=p.s?p.s.nonTarget:0;return `<div class="ck" style="--c:${p.c}"><b>${esc(ALIAS[p.n]||p.n)}</b><span>已賣 ${fmt(a)}</span><span>整月完成 <em class="${a>=t?'okc':''}">${pct(a,t)}</em></span>${p.I?`<span>今天該到 <em class="${a>=p.I.idealNow?'okc':'bad'}">${pct(a,p.I.idealNow)}</em></span>`:''}</div>`}).join('');
+  const kp=ppl.map(p=>{const a=p.I?p.I.actual:(p.s?nonAt(p.n).a:0),t=p.s?p.s.nonTarget:0;return `<div class="ck" style="--c:${p.c}"><b>${esc(ALIAS[p.n]||p.n)}</b><span>已賣 ${fmt(a)}</span><span>整月完成 <em class="${a>=t?'okc':''}">${pct(a,t)}</em></span>${p.I?`<span>今天該到 <em class="${a>=p.I.idealNow?'okc':'bad'}">${pct(a,p.I.idealNow)}</em></span>`:''}</div>`}).join('');
   const tbl=`<table class="ctab"><thead><tr><th>日期</th>${ppl.map(p=>`<th class="r" style="color:${p.c}">${esc(ALIAS[p.n]||p.n)}</th>`).join('')}</tr></thead><tbody>${[...us].reverse().map(u=>`<tr><td>${labOf(u.from,u.to)}${u.kind==='snap'?'<span class="sm">推算</span>':''}</td>${ppl.map(p=>{const v=unitVals(u)[p.n].non;let id=0;const cs=[];for(let d=u.from;d<=u.to;d++){const x=p.I&&p.I.days[d-1];if(x){id+=x.ideal||0;cs.push(x.code||'休')}}const best=Math.max(...ppl.map(q=>unitVals(u)[q.n].non));return `<td class="r"><span class="sm">${esc(cs.join('／'))}</span><b class="${v&&v===best&&ppl.length>1?'win':''}">${fmt(v)}</b>${id?`<span class="sm ${v>=id?'okc':'bad'}" style="display:block">${(v/id*100).toFixed(0)}%</span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;
   return `<div class="card"><h2>每人比較<small>選 2～3 人</small></h2><div class="c3">${opt(0)}${opt(1)}${opt(2)}</div></div>
   <div class="card"><div class="cks">${kp}</div>${svgc}<div class="lg">${ppl.map(p=>`<span style="--c:${p.c}">${esc(ALIAS[p.n]||p.n)}</span>`).join('')}<span>累計非菸走勢（累計表日用真實值）</span></div></div>
