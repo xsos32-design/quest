@@ -10,6 +10,12 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 /* ---------- 期間與預估 ---------- */
 const rep=data.report;
 const [Y,M,D]=rep.through.split('-').map(Number);
+/* 日報常在還沒結完時截圖。前後兩天都有累計表的日子，以累計差為準更正日報；被改的人標 x，不顯示酒巧拆分 */
+const FIXED={};
+(()=>{const D0=window.DAILY||{},S=(window.SNAPS||[]).filter(s=>s.through.slice(0,7)===rep.through.slice(0,7)).sort((p,q)=>p.through<q.through?-1:1);
+  S.forEach((b,i)=>{const p=S[i-1],k=b.through,day=D0[k];if(!p||!day||Number(k.slice(8))-Number(p.through.slice(8))!==1)return;
+    Object.keys(b.non).forEach(n=>{if(p.non[n]==null)return;const r=day[n]||[0,0,0],c=b.non[n]-p.non[n],t=b.tot&&p.tot&&p.tot[n]!=null?b.tot[n]-p.tot[n]:r[0]-r[1]-r[2]+c;
+      if(c===r[1]+r[2]&&t===r[0])return;const e=c===r[1]+r[2]?[t,r[1],r[2]]:[t,0,c];if(c!==r[1]+r[2])e.x=1;day[n]=e;FIXED[k]=(FIXED[k]||0)+1})})})();
 const monthDays=new Date(Date.UTC(Y,M,0)).getUTCDate();
 const remain=Math.max(0,monthDays-D);
 const proj=a=>a/D*monthDays;                       // 月底預估（日曆天線性推估）
@@ -230,7 +236,7 @@ function idealCard(name){
   if(calSel&&days[calSel-1]){const x=days[calSel-1],sp=segOf(x.d);
     det=`<div class="det"><div><b>${M}/${x.d}　${esc(x.raw||'—')}${x.run?'（'+esc(x.run)+'）':''}</b><span>權值 ${x.w?Math.round(x.w*15)+'/15':'0'}</span></div>
     <div><span>當天理想</span><b>${fmt(x.ideal)}</b></div><div><span>累計理想（至 ${M}/${x.d}）</span><b>${fmt(x.cum)}</b></div>
-    ${(()=>{const k=symKey(x.code||'');if(!k)return '';const S=symData('non',1);const b=S.by[k];return b?`<div><span>${esc(k)} 符號平均（日報）</span><b>${fmt(b.avg)}</b></div>`:''})()}${x.act!=null?`<div><span>當天實際（${(window.DAILY||{})[dkey(x.d)]?'日報 酒＋巧，估':((derived()[x.d]||{})[name]||{}).split?'累計表相減，再照班次拆，估':'累計表相減算出來'}）</span><b>${fmt(x.act)}</b></div><div><span>當天差距／達成</span><b class="${x.act>=x.ideal?'okc':'bad'}">${x.act>=x.ideal?'+':''}${fmt(x.act-x.ideal)}　${x.ideal?pct(x.act,x.ideal):onDuty(x)?'L9 不計理想':'休假日'}</b></div>`:''}
+    ${(()=>{const k=symKey(x.code||'');if(!k)return '';const S=symData('non',1);const b=S.by[k];return b?`<div><span>${esc(k)} 符號平均（日報）</span><b>${fmt(b.avg)}</b></div>`:''})()}${x.act!=null?`<div><span>當天實際（${FIXED[dkey(x.d)]?'累計表相減算出來':(window.DAILY||{})[dkey(x.d)]?'日報 酒＋巧，估':((derived()[x.d]||{})[name]||{}).split?'累計表相減，再照班次拆，估':'累計表相減算出來'}）</span><b>${fmt(x.act)}</b></div><div><span>當天差距／達成</span><b class="${x.act>=x.ideal?'okc':'bad'}">${x.act>=x.ideal?'+':''}${fmt(x.act-x.ideal)}　${x.ideal?pct(x.act,x.ideal):onDuty(x)?'L9 不計理想':'休假日'}</b></div>`:''}
     ${sp?`<div><span>${sp.from===sp.day?`${M}/${sp.day} 實際`:`${M}/${sp.from}–${sp.day} 合計實際`}</span><b>${fmt(sp.seg)}</b></div><div><span>同期理想</span><b>${fmt(sp.segIdeal)}</b></div><div><span>差距／達成</span><b class="${sp.seg>=sp.segIdeal?'okc':'bad'}">${sp.seg>=sp.segIdeal?'+':''}${fmt(sp.seg-sp.segIdeal)}　${pct(sp.seg,sp.segIdeal)}</b></div>${sp.day===x.d?`<div><span>累計實際（至 ${M}/${sp.day}）</span><b>${fmt(sp.v)}　${pct(sp.v,sp.cumIdeal)}</b></div>`:''}`:(x.act==null?'<div><span>實際</span><span>尚無資料</span></div>':'')}</div>`}
   return `<div class="card"><h2>每天的班和業績<small>點日期看明細</small></h2>
   ${I.miss.length?`<p class="note bad">缺 ${I.miss.map(x=>M+'/'+x.d).join('、')} 的業績，這幾天先不算</p>`:''}
@@ -601,7 +607,7 @@ function units(){return memo('units',()=>{const D0=window.DAILY||{},dv=derived()
     else if(dv[d]){const r=Object.values(dv[d]);u.push({k:'s'+d,from:d,to:d,kind:'snap',hasTot:r.some(v=>v.tot!=null),split:r.some(v=>v.split)})}}
   return u})}
 function unitVals(u){return memo('u'+u.k,()=>{const D0=window.DAILY||{},dv=derived(),out={};
-  roster.forEach(p=>{if(u.kind==='daily'){const r=(D0[ymd(u.from)]||{})[p.name];out[p.name]={ch:r?r[1]:0,lq:r?r[2]:0,non:r?r[1]+r[2]:0,tot:r?r[0]:0}}
+  roster.forEach(p=>{if(u.kind==='daily'){const r=(D0[ymd(u.from)]||{})[p.name];out[p.name]={ch:r?(r.x?null:r[1]):0,lq:r?(r.x?null:r[2]):0,non:r?r[1]+r[2]:0,tot:r?r[0]:0}}
     else{const v=(dv[u.from]||{})[p.name]||{};out[p.name]={ch:null,lq:null,non:v.non||0,tot:v.tot||0,split:v.split}}});
   return out})}
 const idealM=n=>idealOf(n);
@@ -658,7 +664,7 @@ function viewPeriod(){
   {const so=cfg.sort==='rt'&&isTot()?'non':cfg.sort==='delta'&&!hasPrev?'non':cfg.sort,has=rows.filter(r=>r.non>0||(so==='delta'&&prev[r.name])),off=rows.length-has.length,dl=r=>r.non-(prev[r.name]||0),det=has.every(r=>r.ch!=null);
   RANK={fn:`${labOf(f,t)}_${WD()}`,plain:so==='name',title:`${labOf(f,t)} ${WD()}${{rt:'達成率',delta:'進步'}[so]||''}排名`,sub:`${gLab()}・合計 ${fmt(tot)}・${work.length} 人有業績・平均 ${work.length?fmt(tot/work.length):'—'}`,vh:WD(),sh:so==='delta'?'比前段':isTot()?'':'達成率',
    legend:det&&so!=='rt'&&so!=='delta'?[...(isTot()?[['菸','#6B7F9E']]:[]),['巧克力','#C3A6F2'],['酒','#FFC83D']]:null,
-   rows:has.map(r=>({n:nmOf(r.name),g:r.group,k:r.code==='—'?'':r.code.length>4?'':r.code,v:so==='rt'?(r.rt||0):so==='delta'?dl(r):r.non,t:fmt(r.non),seg:det&&so!=='rt'&&so!=='delta'?[...(isTot()?[[r.non-r.ch-r.lq,'#6B7F9E']]:[]),[r.ch,'#C3A6F2'],[r.lq,'#FFC83D']]:null,
+   rows:has.map(r=>({n:nmOf(r.name),g:r.group,k:r.code==='—'?'':r.code.length>4?'':r.code,v:so==='rt'?(r.rt||0):so==='delta'?dl(r):r.non,t:fmt(r.non),seg:det&&r.ch!=null&&so!=='rt'&&so!=='delta'?[...(isTot()?[[r.non-r.ch-r.lq,'#6B7F9E']]:[]),[r.ch,'#C3A6F2'],[r.lq,'#FFC83D']]:null,
      s:so==='delta'?(dl(r)>=0?'▲':'▼')+fmt(Math.abs(dl(r))):isTot()?'':r.rt!=null?(r.rt*100).toFixed(0)+'%':'不計',c:so==='delta'?(dl(r)>=0?'#5FDBA7':'#FF9585'):r.rt==null?'#7F91AD':r.rt>=1?'#5FDBA7':'#FF9585'})),
    foot:`${isTot()?P.est?'菸＋酒＋巧克力，含推算日':'菸＋酒＋巧克力':P.est?'含推算日':'巧克力＋酒'}${isTot()?'':'；達成率＝已賣÷當天站位理想'}${off?`；另有 ${off} 人沒有業績`:''}`}}
   const imp=hasPrev?[...rows].filter(r=>r.non>0||prev[r.name]).map(r=>({...r,dl:r.non-(prev[r.name]||0)})).sort((a,b)=>b.dl-a.dl).slice(0,3):[];
@@ -666,7 +672,7 @@ function viewPeriod(){
   if(dayWho){const hp=byName[dayWho],I=idealM(dayWho);const hr=PU().map(u=>{const v=PV(u)[dayWho];let id=0;const cs=[];for(let d=u.from;d<=u.to;d++){const x=I&&I.days[d-1];if(x){if(!isTot())id+=x.ideal||0;cs.push(x.code||'休')}}return {u,v,id,code:cs.join('／')}});
     hist=`<div class="card hist"><h2>${esc(ALIAS[dayWho]||dayWho)} 每日${WD()}<small>${hp?GN[hp.group]:''}・再點一次姓名收起</small></h2><table><thead><tr><th>日期</th><th>符號</th><th class="r">${WD()}</th>${isTot()?'<th class="r">其中非菸</th>':'<th class="r">理想</th><th class="r">達成</th>'}</tr></thead><tbody>${hr.map(({u,v,id,code})=>`<tr class="${u.from>=f&&u.to<=t?'insel':''}"><td>${labOf(u.from,u.to)}${u.kind==='snap'?'<span class="sm">推算</span>':''}</td><td>${esc(code)}</td><td class="r"><b>${fmt(v.non)}</b></td>${isTot()?`<td class="r">${fmt(v.ch+v.lq)}</td>`:`<td class="r">${id?fmt(id):'—'}</td><td class="r ${!id?'':v.non>=id?'okc':'bad'}">${id?(v.non/id*100).toFixed(0)+'%':'—'}</td>`}</tr>`).join('')}</tbody></table><p class="note">藍底＝目前選的日期範圍。${isTot()?'':'日報只算巧克力＋酒，'}整月以累計表為準。</p></div>`}
   const cols=[];
-  return `<div class="card"><h2>${labOf(f,t)} ${WD()}${single?'當天':''}<small>${P.est?(P.us.some(u=>u.split)?'累計表相減，部分照班表拆':single?'累計表相減算出來':'含推算日'):isTot()?'日報 菸＋酒＋巧克力':'日報 巧克力＋酒'}${single?'':`・${P.cov.size} 天`}</small></h2>
+  return `<div class="card"><h2>${labOf(f,t)} ${WD()}${single?'當天':''}<small>${P.est?(P.us.some(u=>u.split)?'累計表相減，部分照班表拆':single?'累計表相減算出來':'含推算日'):single&&FIXED[ymd(f)]?'日報，已用累計表更正':isTot()?'日報 菸＋酒＋巧克力':'日報 巧克力＋酒'}${single?'':`・${P.cov.size} 天`}</small></h2>
   ${kpis([{l:gl+'合計',v:fmt(tot)},{l:`有業績 ${work.length} 人・平均`,v:work.length?fmt(tot/work.length):'—'},mine?{l:'我',v:fmt(mine.non),c:mine.rt==null?'':mine.rt>=1?'ok':'bad'}:{l:'最高',v:work.length?fmt(Math.max(...work.map(r=>r.non))):'—'}])}
   ${mine&&mine.ideal?`<p class="note">你${single?'當天 '+esc(mine.code):'這段上 '+mine.work+' 班'}・理想 ${fmt(mine.ideal)}・${mine.non>=mine.ideal?'<span class="okc">多 '+fmt(mine.non-mine.ideal)+'</span>':'<span class="bad">差 '+fmt(mine.ideal-mine.non)+'</span>'}${hasPrev?`・比前${single?'一天':'一段'} ${(mine.non-(prev[me]||0))>=0?'<span class="okc">▲ ':'<span class="bad">▼ '}${fmt(Math.abs(mine.non-(prev[me]||0)))}</span>`:''}</p>`:''}
   ${P.part.length?`<p class="note bad">${P.part.map(u=>labOf(u.from,u.to)).join('、')} 是推算日、只選到一部分，沒算進來</p>`:''}
@@ -679,7 +685,7 @@ function viewPeriod(){
     return `<tr data-dw="${esc(r.name)}" class="${r.name===me?'me':''} ${r.non?'':'zero'} ${dayWho===r.name?'open':''}"><td class="rk ${i<3&&cfg.sort==='non'&&r.non?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${cfg.code?`<span class="gtag">${esc(r.code)}</span>`:''}${groupPref.v==='all'?`<span class="gtag">${GN[r.group]}</span>`:''}${sub.length?`<span class="sm">${sub.map(x=>`<i>${x}</i>`).join('')}</span>`:''}</td><td class="r"><b>${fmt(r.non)}</b><span class="sm">${cfg.ideal&&!isTot()?(r.ideal?`<b class="${r.rt>=1?'okc':'bad'}">${(r.rt*100).toFixed(0)}%</b>`:/^L9/.test(r.code)?'L9 不計':/^(休|本|國)/.test(r.code)?'休假':'沒有理想'):''}${cfg.delta&&hasPrev?`${isTot()?'':'　'}<b class="${dl>=0?'okc':'bad'}">${dl>=0?'+':'−'}${fmt(Math.abs(dl))}</b>`:''}</span></td></tr>`}).join('')}</tbody></table>
   <div class="rbtn"><button type="button" class="btn" data-rimg>分享排名圖</button><button type="button" class="btn" data-copy>複製排名文字</button></div>
   <details class="how cfg"><summary>要顯示哪些欄位</summary><div class="seg">${[['code',single?'符號':'上班數'],['det',isTot()?'菸、酒、巧克力明細':'酒、巧克力明細'],...(isTot()?[]:[['ideal','理想和達成率']]),['delta','跟前面比']].map(([k,l])=>`<button type="button" data-cfg="${k}" aria-pressed="${!!cfg[k]}">${l}</button>`).join('')}</div></details>
-  ${how('推算的日子怎麼來的',`沒有日報的日子，用後一張累計表減前一張，再減掉中間有日報的天數。連續缺兩天時照班表分：只有一天上班就全算那天，兩天都上班才照符號拆開（估計）。${isTot()?'':'日報的非菸只含巧克力＋酒。'}`)}</div>`;
+  ${how('推算的日子怎麼來的',`沒有日報的日子，用後一張累計表減前一張，再減掉中間有日報的天數。連續缺兩天時照班表分：只有一天上班就全算那天，兩天都上班才照符號拆開（估計）。前後兩天都有累計表時，日報跟累計差不一樣的人會改用累計差，那天就不列酒、巧克力明細。${isTot()?'':'日報的非菸只含巧克力＋酒。'}`)}</div>`;
 }
 
 /* ================= 每人比較（2～3 人） ================= */
