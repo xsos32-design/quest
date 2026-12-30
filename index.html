@@ -68,7 +68,6 @@ h2 small.need,.need{color:var(--y)!important}.okc{color:var(--ok)!important;font
 select.full{width:100%;min-width:0;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--tx);font-size:16px}.c3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 /* 一列一個目標 */
 .pi{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 0;color:var(--tx)}.pi:last-of-type{border-bottom:0}
-.pimg{flex:none;width:54px;height:54px;border-radius:8px;background:#fff;overflow:hidden}.pimg img{width:100%;height:100%;object-fit:contain;display:block}
 .pbody{flex:1;min-width:0}.pn{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.pn b{font-size:16px;line-height:1.3;overflow-wrap:anywhere}.pn em{font-style:normal;flex:none;font-weight:800;font-size:15px}
 .pb2{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:7px 0 0}.pb2 i{display:block;height:100%;background:var(--y);border-radius:3px}.pb2.ok i{background:var(--ok)}
 .pm{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:5px;font-size:13px;color:var(--mut)}.pm span:last-child{text-align:right}
@@ -125,6 +124,7 @@ tr.me td{background:var(--surf)}tr.me td:first-child{box-shadow:inset 3px 0 var(
 .c3{grid-template-columns:1fr 1.25fr 1.15fr}.c3 #dq{min-width:0;padding:0 10px}.pc .pb,.cb .pb{display:inline-block}
 .dcal{padding-bottom:0}.card{padding-top:16px}.how>summary{min-height:40px}.tk+.card,.tk+.note+.card{padding-top:20px}
 .nm{white-space:nowrap}.dtab td:last-child{padding-right:0}.dtab td:first-child{padding-left:0}.dtab tr.me td:first-child{padding-left:9px}.dtab tr.me td:last-child{padding-right:8px}
+.th.few{grid-template-columns:repeat(5,1fr)}.th.few img,.th.few button>b{height:58px}.camp:last-of-type{border-bottom:0}.lbl{display:inline-flex;align-items:center;text-decoration:none}
 </style>
 <script>document.write('<script src="/rollcall/staff.js?t='+Math.floor(Date.now()/6e5)+'"><\/script>')</script>
 </head>
@@ -171,7 +171,7 @@ function app(live){window.SYNC={live:live,source:SRC};
   /* 假別一律只顯示「休假」 */
   var LVX=/^(本|國|A$|事|病|喪|無薪|特|加補|補|休)/,nz=function(R){return R&&R.map(function(p){return [p[0],p[1],String(p[2]).split(',').map(function(x){return LVX.test(x.trim())?'休假':x}).join(',')]})};
   window.SCHED={R1:nz(g(/const R1=(\[[\s\S]*?\n\]);/)),R2:nz(g(/const R2=(\[[\s\S]*?\n\]);/)),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=46';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=47';document.body.appendChild(s)});
 }
 /* 酒類獎金實績：沒有這個檔也不影響其他頁 */
 function wine(cb){var s=document.createElement('script');s.src=SRC+'wine-activity-data.js?t='+t;s.onload=s.onerror=cb;document.body.appendChild(s)}

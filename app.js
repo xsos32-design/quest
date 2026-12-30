@@ -42,7 +42,8 @@ function rankTable(rows,cols){ // rows:[{name,group,v,...}] 已排序
 }
 /* 全站共用的一列：名稱、還差多少、進度條、下方小字。點了進去看商品和排名 */
 function goalRow(o){const ok=o.t>0&&o.v>=o.t;
-  return `<button type="button" class="pi${o.img!=null?' hasimg':''}" ${o.attr}>${o.img!=null?`<span class="pimg">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}</span>`:''}<span class="pbody"><span class="pn"><b>${esc(o.name)}</b>${o.tag?`<em class="${ok?'okc':'need'}">${o.tag}</em>`:''}</span>${o.t>0&&me?`<span class="pb2 ${ok?'ok':''}"><i style="width:${clamp(o.v/o.t*100)}%"></i></span>`:''}<span class="pm"><span>${o.l||''}</span><span>${o.r||''}</span></span></span></button>`}
+  return `<button type="button" class="pi" ${o.attr}><span class="pbody"><span class="pn"><b>${esc(o.name)}</b>${o.tag?`<em class="${ok?'okc':'need'}">${o.tag}</em>`:''}</span>${o.t>0&&me?`<span class="pb2 ${ok?'ok':''}"><i style="width:${clamp(o.v/o.t*100)}%"></i></span>`:''}<span class="pm"><span>${o.l||''}</span><span>${o.r||''}</span></span></span></button>`}
+const goalBox=o=>`<div class="camp">${goalRow(o)}${o.tiles||''}</div>`;
 const how=(t,h)=>`<details class="how"><summary>${t}</summary><div>${h}</div></details>`;
 
 
@@ -80,13 +81,15 @@ function dealBox(code){
   return '<div class="deal"><b class="dh">本月沒有件數折扣</b></div>'}
 const WIKI_URL='https://xsos32-design.github.io/chocolatewiki/';
 const smallImg=w=>w[3]?`thumb/${w[0].slice(0,12)}.webp`:w[4]||'';
-function thumbs(c,limit){
-  const W=window.WIKI||{};const hits=(c.products||[]).map(x=>W[String(x.code).slice(0,12)]||[String(x.code),'',x.name||'',0,'']);
-  if(!hits.length)return '';
-  const one=(w,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(w[4]||(w[3]?'thumb/'+w[0].slice(0,12)+'.webp':''))}" data-code="${esc(w[0])}" data-cap="${esc(w[1]+'　'+w[2])}" aria-label="${esc(w[2])}">${pbadge(promoOf(w[0]))}${smallImg(w)?`<img src="${esc(smallImg(w))}" alt="" loading="lazy">`:`<b>${esc(w[1]||'無照片')}</b>`}</button>`;
-  const n=limit||hits.length,more=hits.length-n;
-  return `<span class="th">${hits.map((w,i)=>one(w,i>=n)).join('')}${more>0?`<button type="button" class="more" data-expand>+${more}</button>`:''}</span>`;
-}
+/* 全站共用的商品小圖：一項活動算的每一款都排出來，點了放大 */
+function tiles(ps,limit){if(!ps.length)return '';const n=limit||24,more=ps.length-n;
+  const one=(x,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(x.big||'')}" data-code="${esc(x.code||'')}" data-cap="${esc(x.cap)}" data-href="${esc(x.href||'')}" data-tag="${esc(x.tag||'')}" aria-label="${esc(x.nm)}">${x.badge||''}${x.small?`<img src="${esc(x.small)}" alt="" loading="lazy">`:`<b>${esc(x.no||'無照片')}</b>`}</button>`;
+  return `<span class="th${ps.length<6?' few':''}">${ps.map((x,i)=>one(x,i>=n)).join('')}${more>0?`<button type="button" class="more" data-expand>+${more}</button>`:''}</span>`}
+const chocTile=w=>({nm:w[2],no:w[1],code:w[0],small:smallImg(w),big:w[4]||(w[3]?`thumb/${w[0].slice(0,12)}.webp`:''),cap:w[1]+'　'+w[2],badge:pbadge(promoOf(w[0])),href:w[1]?WIKI_URL+'#c'+w[0]:''});
+function thumbs(c){const W=window.WIKI||{};return tiles((c.products||[]).map(x=>chocTile(W[String(x.code).slice(0,12)]||[String(x.code),'',x.name||'',0,''])))}
+const liqTile=x=>{const t=(x.tl||[]).map(zoneTxt),s=t.find(q=>/^任/.test(q));return {nm:x.nm,small:x.img,big:x.img,cap:x.nm+(x.pr?'　$'+fmt(x.pr):''),href:x.href,tag:t.join('、'),badge:s?`<em class="pb t85">${esc(s.replace(/\s/g,''))}</em>`:''}};
+const promoTiles=m=>tiles(prodsOf(m).map(x=>x.w?chocTile(x.w):liqTile(x)));
+const wineTiles=a=>tiles(wineProds(a).map(liqTile));
 
 
 
@@ -303,18 +306,18 @@ function monthCard(name){
 }
 /* 三種活動混在一起排，最接近拿到的在最上面 */
 function nearCard(name){
-  const its=[],W=window.WIKI||{};
+  const its=[];
   const pA=metrics.filter(m=>m.pt>0),pDone=pA.filter(m=>val(name,m.col)>=m.pt).length;
-  pA.forEach(m=>{const v=val(name,m.col);if(v>=m.pt)return;const g=prodsOf(m)[0];its.push({k:v/m.pt,attr:`data-pgo="${m.col}"`,name:shortName(m.name),tag:`還差 ${fmt(m.pt-v)} ${m.unit}`,v,t:m.pt,l:'每月促銷',r:`${fmt(v)}／${fmt(m.pt)} ${m.unit}`,img:g&&g.img||''})});
+  pA.forEach(m=>{const v=val(name,m.col);if(v>=m.pt)return;its.push({k:v/m.pt,attr:`data-pgo="${m.col}"`,name:shortName(m.name),tag:`還差 ${fmt(m.pt-v)} ${m.unit}`,v,t:m.pt,l:'每月促銷',r:`${fmt(v)}／${fmt(m.pt)} ${m.unit}`,tiles:promoTiles(m)})});
   const ps=pushRows(name)||[],tv=ps.reduce((s,r)=>s+r.v,0);
-  ps.forEach(r=>{const h=(r.c.products||[]).map(x=>W[String(x.code).slice(0,12)]).find(w=>w&&smallImg(w));its.push({k:r.r/r.t,attr:`data-go="${r.i}"`,name:r.c.short||r.c.name,tag:`再 ${r.gap} 個`,v:r.r,t:r.t,l:'拿下一張 100 元券',r:`已拿 ${r.v} 張`,img:h?smallImg(h):''})});
+  ps.forEach(r=>{its.push({k:r.r/r.t,attr:`data-go="${r.i}"`,name:r.c.short||r.c.name,tag:`再 ${r.gap} 個`,v:r.r,t:r.t,l:'拿下一張 100 元券',r:`已拿 ${r.v} 張`,tiles:thumbs(r.c)})});
   const wm=wineMine(name),wg=wm.filter(x=>!x.gap).reduce((s,x)=>s+x.a.reward,0);
-  wm.forEach(x=>{if(!x.gap)return;const g=wineProds(x.a).find(q=>q.img);its.push({k:x.r,attr:`data-wgo="${x.i}"`,name:wName(x.a),tag:`再 ${fmt(x.gap)} 元`,v:x.v,t:x.a.target,l:`拿 ${fmt(x.a.reward)} 元獎金`,r:`${fmt(x.v)}／${fmt(x.a.target)}`,img:g?g.img:''})});
+  wm.forEach(x=>{if(!x.gap)return;its.push({k:x.r,attr:`data-wgo="${x.i}"`,name:wName(x.a),tag:`再 ${fmt(x.gap)} 元`,v:x.v,t:x.a.target,l:`拿 ${fmt(x.a.reward)} 元獎金`,r:`${fmt(x.v)}／${fmt(x.a.target)}`,tiles:wineTiles(x.a)})});
   if(!its.length&&!ps.length)return '';its.sort((x,y)=>y.k-x.k);
   const top=its.slice(0,5),rest=its.slice(5);
   return `<section class="card"><h2>快拿到的<small>最接近的在最上面</small></h2>
   <div class="tri"><button data-gs="promo"><span>每月促銷</span><b class="num">${pDone}<i>／${pA.length}</i></b><em>項達標</em></button>${ps.length?`<button data-gs="push"><span>百元券</span><b class="num">${tv}</b><em>張，${fmt(tv*100)} 元</em></button>`:''}${wm.length?`<button data-gs="wk"><span>酒類獎金</span><b class="num">${fmt(wg)}</b><em>元，${wm.filter(x=>!x.gap).length} 項達標</em></button>`:''}</div>
-  ${top.map(goalRow).join('')}${rest.length?`<details class="more"><summary>其他 ${rest.length} 項</summary>${rest.map(goalRow).join('')}</details>`:''}</section>`;
+  ${top.map(goalBox).join('')}${rest.length?`<details class="more"><summary>其他 ${rest.length} 項</summary>${rest.map(goalBox).join('')}</details>`:''}</section>`;
 }
 function shotData(name){
   const I=idealOf(name),s=salesPeople.find(x=>x.name===name),p=byName[name]||{group:0};
@@ -404,8 +407,8 @@ const CHOC_PRE={GODIVA:'2732706',LINDT:'2732713'};
 const nrm=x=>String(x).replace(/[\s\/／]/g,'').toLowerCase();
 const liqOk=()=>window.LIQ&&window.LIQ.p.indexOf(`${Y}/${M}/`)===0;
 function prodsOf(m){
-  if(m.kind==='wine'){const k=nrm(m.name);return liqOk()?window.LIQ.items.filter(x=>k.includes(nrm(x[1]))).map(x=>({nm:x[3],sub:x[1],pr:x[4],img:x[5],href:LIQ_URL+'#'+x[2],tags:(x[6]||[]).map(t=>`<em class="pb t85">${esc(zoneTxt(t))}</em>`).join('')})):[]}
-  const W=window.WIKI||{},mk=k=>{const w=W[k],p=promoOf(k);if(!w)return null;return {nm:w[2],sub:w[1],pr:p&&p.tier==='FIX'?p.sale:(p&&p.price)||w[5]||0,img:smallImg(w),href:WIKI_URL+'#c'+w[0],tags:p&&p.tier?(p.tier==='FIX'?'<em class="pb tfx">單件特價</em>':`<em class="pb ${TCLS[p.tier]||''}">${esc(TBADGE[p.tier]||p.tlabel)}</em>`):'',deal:!!(p&&p.tier)}};
+  if(m.kind==='wine'){const k=nrm(m.name);return liqOk()?window.LIQ.items.filter(x=>k.includes(nrm(x[1]))).map(x=>({nm:x[3],sub:x[1],pr:x[4],img:x[5],href:LIQ_URL+'#'+x[2],tl:x[6]||[],tags:(x[6]||[]).map(t=>`<em class="pb t85">${esc(zoneTxt(t))}</em>`).join('')})):[]}
+  const W=window.WIKI||{},mk=k=>{const w=W[k],p=promoOf(k);if(!w)return null;return {w,nm:w[2],sub:w[1],pr:p&&p.tier==='FIX'?p.sale:(p&&p.price)||w[5]||0,img:smallImg(w),href:WIKI_URL+'#c'+w[0],tags:p&&p.tier?(p.tier==='FIX'?'<em class="pb tfx">單件特價</em>':`<em class="pb ${TCLS[p.tier]||''}">${esc(TBADGE[p.tier]||p.tlabel)}</em>`):'',deal:!!(p&&p.tier)}};
   if(CHOC_CODES[m.name])return CHOC_CODES[m.name].map(mk).filter(Boolean);
   const pre=CHOC_PRE[m.name]||(/^07/.test(m.name)?'27':null);if(!pre)return [];
   return Object.keys(W).filter(k=>k.startsWith(pre)&&promoOf(k)).map(mk).filter(x=>x&&x.pr).sort((x,y)=>y.deal-x.deal||y.pr-x.pr);
@@ -447,7 +450,7 @@ function viewPromo(){
     const wt=its.filter(i=>i.pt),dn=wt.filter(i=>i.a>=i.pt).length;
     return `${kindBar}<div class="card"><h2>${promoKind==='wine'?'酒類':'巧克力'}<small>${me?`達標 ${dn}／${wt.length} 項`:'到「我的」選名字可看自己進度'}</small></h2>
     <div class="seg sm3">${[...(me?[['near','我最接近達標']]:[]),['grp','兩組最落後'],['org','原表順序']].map(([v,l])=>`<button data-pso="${v}" aria-pressed="${so===v}">${l}</button>`).join('')}</div>
-    ${its.map(i=>{const g=prodsOf(i)[0];return goalRow({attr:`data-pcol="${i.col}"`,name:shortName(i.name),tag:!me?'':i.pt?(i.a>=i.pt?'已達標':`還差 ${fmt(i.pt-i.a)} ${i.unit}`):'',v:i.a,t:i.pt,img:g&&g.img||'',l:me?`我 ${fmt(i.a)}${i.pt?`／${fmt(i.pt)}`:''} ${i.unit}${i.a?`，第 ${i.rk} 名`:''}`:'',r:`兩組 ${i.ct?pct(i.tot,i.ct):fmt(i.tot)+' '+i.unit}`})}).join('')}
+    ${its.map(i=>{return goalBox({attr:`data-pcol="${i.col}"`,name:shortName(i.name),tag:!me?'':i.pt?(i.a>=i.pt?'已達標':`還差 ${fmt(i.pt-i.a)} ${i.unit}`):'',v:i.a,t:i.pt,tiles:promoTiles(i),l:me?`我 ${fmt(i.a)}${i.pt?`／${fmt(i.pt)}`:''} ${i.unit}${i.a?`，第 ${i.rk} 名`:''}`:'',r:`兩組 ${i.ct?pct(i.tot,i.ct):fmt(i.tot)+' '+i.unit}`})}).join('')}
     <p class="note">資料到 ${md(rep.through)}。</p></div>`;
   }
   const m=list.find(x=>x.col===promoCol),hasT=m.pt>0,ct=m.combinedTarget||0;
@@ -491,7 +494,7 @@ function viewWineOne(){
 function wineList(){
   if(!WINE)return '';const its=wineMine(me).sort((x,y)=>(x.gap?0:1)-(y.gap?0:1)||y.r-x.r),got=its.filter(x=>!x.gap).reduce((s,x)=>s+x.a.reward,0);if(!me)its.sort((x,y)=>x.i-y.i);
   return `<div class="card"><h2>單月滿額拿獎金<small>${me?`我達標 ${its.filter(x=>!x.gap).length}／${its.length} 項，獎金 ${fmt(got)} 元`:'到「我的」選名字可看自己進度'}</small></h2>
-  ${its.map(x=>{const g=wineProds(x.a).find(q=>q.img);return goalRow({attr:`data-wi="${x.i}"`,name:wName(x.a),tag:me?(x.gap?`再 ${fmt(x.gap)} 元`:'已達標'):'',v:x.v,t:x.a.target,img:g?g.img:'',l:`滿 ${fmt(x.a.target)} 元拿 ${fmt(x.a.reward)} 元`,r:`${x.a.people.filter(p=>p.amount>=x.a.target).length} 人達標`})}).join('')}
+  ${its.map(x=>{return goalBox({attr:`data-wi="${x.i}"`,name:wName(x.a),tag:me?(x.gap?`再 ${fmt(x.gap)} 元`:'已達標'):'',v:x.v,t:x.a.target,tiles:wineTiles(x.a),l:`滿 ${fmt(x.a.target)} 元拿 ${fmt(x.a.reward)} 元`,r:`${x.a.people.filter(p=>p.amount>=x.a.target).length} 人達標`})}).join('')}
   <p class="note">資料到 ${md(WINE.to)}。</p></div>`;
 }
 /* ================= Push money ================= */
@@ -517,7 +520,7 @@ function viewPush(){
     const its=campaigns.map((c,i)=>({c,i,r:mr&&mr.find(x=>x.i===i)}));if(mr)its.sort((a,b)=>a.r.gap/a.r.t-b.r.gap/b.r.t);
     const mv=mr?mr.reduce((s,r)=>s+r.v,0):0,pj=mr?mr.reduce((s,r)=>s+r.pj,0):0;
     return `<div class="card"><h2>${mr?`我拿到 ${mv} 張`:'百元券活動'}<small>${mr?`${fmt(mv*100)} 元，月底約 ${pj} 張`:'到「我的」選名字可看自己進度'}</small></h2>
-    ${its.map(({c,i,r})=>`<div class="camp">${goalRow({attr:`data-pi="${i}"`,name:c.short||c.name,tag:r?`再 ${r.gap} 個`:'',v:r?r.r:0,t:c.threshold,l:`每 ${c.threshold} 個拿 1 張 100 元券`,r:r?`賣 ${r.qty} 個，拿 ${r.v} 張`:''})}${thumbs(c,5)}</div>`).join('')}
+    ${its.map(({c,i,r})=>`${goalBox({attr:`data-pi="${i}"`,name:c.short||c.name,tag:r?`再 ${r.gap} 個`:'',v:r?r.r:0,t:c.threshold,l:`每 ${c.threshold} 個拿 1 張 100 元券`,r:r?`賣 ${r.qty} 個，拿 ${r.v} 張`:'',tiles:thumbs(c)})}`).join('')}
     ${mr?comboBlock(mr):''}
     ${how('活動規則',`${M}/1 到 ${M}/${monthDays}，每個活動分開累積，每達門檻得 7-ELEVEN 100 元禮券，沒有上限。這裡是試算，實際依公司公告。資料到 ${md(PUSH_TH)}。`)}</div>${rank([{h:'賣出',f:r=>fmt(r.qty)+' 個'},{h:'百元券',f:r=>`<b>${r.v}</b> 張`}])}`;
   }
@@ -731,11 +734,11 @@ function lightbox(list,start){
     const upd=()=>{lb.querySelector('.lbtop b').textContent=(cur()+1)+' / '+tr.children.length};
     tr.addEventListener('scroll',()=>{clearTimeout(tr._t);tr._t=setTimeout(upd,60)});
     const go=k=>{tr.scrollTo({left:(cur()+k)*tr.clientWidth,behavior:'smooth'})};
-    lb.onclick=e=>{e.stopPropagation();if(e.target.closest('.lbp'))return go(-1);if(e.target.closest('.lbq'))return go(1);if(e.target.closest('.lbx')||!e.target.closest('img,p,.deal'))lb.hidden=true};
+    lb.onclick=e=>{e.stopPropagation();if(e.target.closest('.lbp'))return go(-1);if(e.target.closest('.lbq'))return go(1);if(e.target.closest('.lbx')||!e.target.closest('img,p,.deal,a'))lb.hidden=true};
     document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='ArrowLeft')go(-1);else if(e.key==='ArrowRight')go(1);else if(e.key==='Escape')lb.hidden=true});
     lb._upd=upd}
   const tr=lb.querySelector('.lbtrack');
-  tr.innerHTML=list.map(([src,cap,code])=>`<div class="lbs">${src?`<img alt="" src="${esc(src)}">`:''}<p>${esc(cap||'')}${src?'':'（圖鑑尚無照片）'}</p>${dealBox(code)}</div>`).join('');
+  tr.innerHTML=list.map(([src,cap,code,href,tag])=>`<div class="lbs">${src?`<img alt="" src="${esc(src)}">`:''}<p>${esc(cap||'')}${src?'':'（圖鑑尚無照片）'}</p>${dealBox(code)}${tag?`<div class="deal t85"><b class="dh">${esc(tag)}</b></div>`:''}${href?`<a class="btn lbl" target="_blank" rel="noopener" href="${esc(href)}">看商品卡</a>`:''}</div>`).join('');
   lb.classList.toggle('one',list.length<2);
   lb.hidden=false;document.body.style.overflow='hidden';
   new MutationObserver((m,o)=>{if(lb.hidden){document.body.style.overflow='';o.disconnect()}}).observe(lb,{attributes:true,attributeFilter:['hidden']});
@@ -746,7 +749,7 @@ document.addEventListener('click',e=>{
   const tr=e.target.closest('tr[data-sym],tr[data-sp]');
   if(tr){if(tr.dataset.sym){symOpen=symOpen===tr.dataset.sym?null:tr.dataset.sym}else{symPerson=symPerson===tr.dataset.sp?null:tr.dataset.sp}render();return}
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap,x.dataset.code]),all.indexOf(b));return}
+  if('big' in d){const all=[...b.parentNode.querySelectorAll('button[data-big]')];lightbox(all.map(x=>[x.dataset.big,x.dataset.cap,x.dataset.code,x.dataset.href,x.dataset.tag]),all.indexOf(b));return}
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
   if(d.go!=null&&'go' in d){openGoal('push');pushIdx=d.go;render();window.scrollTo(0,0);return}
   if(d.gs){openGoal(d.gs);promoCol=0;promoKind='owe';wineIdx=null;pushIdx='all';render();window.scrollTo(0,0);return}
