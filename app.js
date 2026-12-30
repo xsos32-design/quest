@@ -69,7 +69,7 @@ if(!window.PROMO_LOADING){window.PROMO_LOADING=1;(async()=>{
 /* 商品編號、品名、照片：背景跟圖鑑同步（沒改就用瀏覽器快取，不重抓）；wiki-map.js 只當備用 */
 function syncWiki(){fetch('/chocolatewiki/',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(h=>{
   const m=h.match(/<script id="DATA" type="application\/json">([\s\S]*?)<\/script>/);if(!m)return;const W=window.WIKI=window.WIKI||{};let ch=0;
-  JSON.parse(m[1]).P.forEach(p=>{if(!p.code)return;const k=String(p.code).slice(0,12),o=W[k],big=p.photo?new URL(p.photo,WIKI_URL).href:'',nm=p.nameZh||p.nameEn||'';
+  JSON.parse(m[1]).P.forEach(p=>{if(!p.code)return;const k=String(p.code).slice(0,12),o=W[k],big=(p.card2||p.photo)?new URL(p.card2||p.photo,WIKI_URL).href:'',nm=p.nameZh||p.nameEn||'';
     const n=[String(p.code),p.no||'',nm,o&&o[3]&&(!big||o[4]===big)?1:0,big||(o&&o[4])||'',p.sale||p.pv||0];if(!o||n.some((v,i)=>v!==o[i])){W[k]=n;ch++}});
   window.WIKI_SYNC=ch;const lb=document.getElementById('lb');if(ch&&!(lb&&!lb.hidden))render()}).catch(()=>{})}
 setTimeout(syncWiki,2500);
