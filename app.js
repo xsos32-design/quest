@@ -309,11 +309,11 @@ function monthCard(name){
   const s=salesPeople.find(x=>x.name===name);if(!s)return '';const I=idealOf(name),TN=totNow(name),p=byName[name];
   const N0=nonAt(name),nA=I?I.actual:N0.a,nU=I?I.upto:N0.upto,nP=I&&I.idealNow?nA/I.idealNow*I.T:projDuty(name,nA,nU),tP=projDuty(name,TN.a,TN.upto,TN.base),gap=I?I.actual-I.idealNow:0;
   const rk=f=>[...salesPeople].filter(x=>x.group===p.group).sort((x,y)=>f(y)-f(x)).findIndex(x=>x.name===name)+1;
-  const row=(lab,a,t,pj,mark,r,x)=>!t?`<div class="prog"><div class="ph"><span>${lab}</span><b class="num">${fmt(a)}</b></div><div class="pl2 mut"><span>這個月沒有設個人目標</span></div></div>`:`<div class="prog"><div class="ph"><span>${lab}</span><b class="num ${a>=t?'okc':''}">${pct(a,t)}</b></div><div class="bar ${a>=t?'ok':''}"><i style="width:${clamp(a/t*100)}%"></i>${mark?`<span class="fc" style="left:${clamp(mark/t*100)}%"></span>`:''}</div><div class="pl2"><span>${fmt(a)}／${fmt(t)}</span><span>${a>=t?'<b class="okc">已達標</b>':`還差 <b>${fmt(t-a)}</b>`}</span></div><div class="pl2 mut"><span>${x||''}</span><span>月底約 ${pct(pj,t)}，${GN[p.group]}第 ${r} 名</span></div></div>`;
+  const row=(lab,a,t,pj,mark,r,x)=>!t?`<div class="prog"><div class="ph"><span>${lab}</span><b class="num">${fmt(a)}</b></div><div class="pl2 mut"><span>這個月沒有設個人目標</span></div></div>`:`<div class="prog"><div class="ph"><span>${lab}</span><b class="num ${a>=t?'okc':''}">${pct(a,t)}</b></div><div class="bar ${a>=t?'ok':''}"><i style="width:${clamp(a/t*100)}%"></i>${mark?`<span class="fc" style="left:${clamp(mark/t*100)}%"></span>`:''}</div><div class="pl2"><span>${fmt(a)}／${fmt(t)}</span><span>${a>=t?'<b class="okc">已達標</b>':`還差 <b>${fmt(t-a)}</b>`}</span></div>${x?`<div class="pl2 mut pace"><span>${x}</span></div>`:''}<div class="pl2 mut"><span>${GN[p.group]}第 ${r} 名</span><span>月底約 ${pct(pj,t)}（估計）</span></div></div>`;
   return `<section class="card"><h2>本月進度<small>到 ${M}/${Math.max(nU,TN.upto)}</small></h2>
-  ${row('非菸',nA,s.nonTarget,nP,I?I.idealNow:0,rk(x=>{const J=idealOf(x.name);return (J?J.actual:nonAt(x.name).a)/(x.nonTarget||1)}),I?(gap>=0?`超前 <b class="okc">${fmt(gap)}</b>`:`落後 <b class="bad">${fmt(-gap)}</b>`):'')}
+  ${row('非菸',nA,s.nonTarget,nP,I?I.idealNow:0,rk(x=>{const J=idealOf(x.name);return (J?J.actual:nonAt(x.name).a)/(x.nonTarget||1)}),I&&nA<s.nonTarget?`照班表到 ${M}/${nU} 該賣 ${fmt(I.idealNow)}，你${gap>=0?`多賣 <b class="okc">${fmt(gap)}</b>`:`少賣 <b class="bad">${fmt(-gap)}</b>`}`:'')}
   ${row('含菸',TN.a,s.totalTarget,tP,0,rk(x=>totNow(x.name).a/(x.totalTarget||1)),'')}
-  ${how('數字怎麼來的',`非菸進度條上的白線＝照你排到的符號，到今天應該賣到的位置；超前或落後就是跟白線比。符號越重要的班，分到的目標越多，L9 和休假不算。<br>月底約＝照目前每班平均推估到整月 ${dutyN(name,monthDays)} 班，是估計。票上的「要賣到」＝還差的金額分給剩下的班，凌晨 6 點前算前一天的班。`)}</section>`;
+  ${how('數字怎麼來的',`非菸進度條上的白線＝照你排到的符號，到今天應該賣到的位置；多賣或少賣是跟白線比，不是跟整月目標比。符號越重要的班，分到的目標越多，L9 和休假不算。<br>月底約＝照目前每班平均推估到整月 ${dutyN(name,monthDays)} 班，是估計。票上的「要賣到」＝還差的金額分給剩下的班，凌晨 6 點前算前一天的班。`)}</section>`;
 }
 /* 三種活動混在一起排，最接近拿到的在最上面 */
 function nearCard(name){
@@ -357,7 +357,7 @@ function makeShot(name){
   // 四格
   const box=(i,lab,v,sub,col)=>{const bx=70+(i%2)*(W-140+30)/2,by=710+Math.floor(i/2)*250,bw=(W-140-30)/2;rr(bx,by,bw,220,30);x.fillStyle='#18263C';x.fill();x.strokeStyle='#2B3D5A';x.stroke();
     x.fillStyle='#A3B3CB';x.font=F(600,32);x.fillText(lab,bx+34,by+60);x.fillStyle=col||'#F3F6FB';x.font=F(800,76);x.fillText(v,bx+34,by+145);x.fillStyle='#A3B3CB';x.font=F(500,28);x.fillText(sub,bx+34,by+192)};
-  if(d.I){const gp=d.I.actual-d.I.idealNow;box(0,'今天該到',pct(d.I.actual,d.I.idealNow),(gp>=0?'超前 ':'落後 ')+fmt(Math.abs(gp))+' 元',gp>=0?'#5FDBA7':'#FF9585')}else box(0,'今天該到','—','沒有班表資料');
+  if(d.I){const gp=d.I.actual-d.I.idealNow;box(0,'今天該到',pct(d.I.actual,d.I.idealNow),(gp>=0?'多賣 ':'少賣 ')+fmt(Math.abs(gp))+' 元',gp>=0?'#5FDBA7':'#FF9585')}else box(0,'今天該到','—','沒有班表資料');
   box(1,'百元券',d.tv+' 張','百元券 NT$ '+fmt(d.tv*100),'#FFC83D');
   box(2,'每月促銷',`${d.done}／${d.n}`,'項達標',d.done===d.n&&d.n?'#5FDBA7':'#F3F6FB');
   box(3,'符號指數',d.symTxt,'100%＝跟同符號平均一樣','#8DB8F0');
@@ -560,7 +560,7 @@ function viewSales(){
   const ex=rows.find(r=>r.name===me);
   {const up=nonI?Math.max(D,...rows.map(r=>{const I=idealOf(r.name);return I?I.upto:0})):U,sv=rows.reduce((a,r)=>a+r.v,0);
   RANK={fn:`${M}月累計_${WD()}`,title:`${M} 月${WD()}累計排名`,sub:`${gLab()}・到 ${M}/${up}・合計 ${fmt(sv)}`,vh:'已賣',sh:nonI?'今天該到':'整月完成',rows:rows.filter(r=>r.v>0).map(r=>{const q=nonI?(r.id?r.v/r.id:null):(r.t?r.v/r.t:null);return {n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:nonI?(q||0):r.v,t:fmt(r.v),s:q==null?'—':(q*100).toFixed(0)+'%',c:q==null?'#7F91AD':q>=1?'#5FDBA7':nonI?'#FF9585':'#C9D4E5'}}),foot:nonI?'依「今天該到」排序：已賣÷照站位算到今天應該賣到的金額':'整月完成＝已賣÷整月目標'}}
-  const legend=how('每一欄是什麼意思',`<b>整月完成</b>：整個月的目標已經賣了幾成。下面小字是照班表推估月底大概到幾成，休假不算。${nonI?`<br><b>今天該到</b>：照排到的符號，到今天應該賣到的錢賣到了沒。100% 以上是超前，下面小字是多賣或少賣幾元。${asOf||''}`:''}`);
+  const legend=how('每一欄是什麼意思',`<b>整月完成</b>：整個月的目標已經賣了幾成。下面小字是照班表推估月底大概到幾成，休假不算。${nonI?`<br><b>今天該到</b>：照排到的符號，到今天應該賣到的錢賣到了沒。100% 以上就是賣得比該賣的多，下面小字是多賣或少賣幾元。${asOf||''}`:''}`);
   return `${segM}${cal}
   <div class="card"><h2>兩組合計<small>到 ${M}/${U}・目標 ${fmt(tgt)}</small></h2>${kpis([{l:'累計',v:fmt(tot)},{l:'達成率',v:pct(tot,tgt),c:tot>=tgt?'ok':''},{l:'月底預估',v:pct(pjU(tot),tgt),c:pjU(tot)>=tgt?'ok':'bad'}])}${bar(tot,tgt,true,pjU(tot))}${grp}</div>
   <div class="card"><h2>排名</h2>${groupBtns()}${rankTable(rows,[
