@@ -22,7 +22,7 @@
 <meta name="twitter:image" content="https://xsos32-design.github.io/quest/og.jpg?v=3">
 <style>
 @font-face{font-family:Num;src:url(num.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{--bg:#0F1A2B;--surf:#18263C;--line:#2B3D5A;--tx:#F3F6FB;--mut:#A3B3CB;--dim:#7F91AD;--y:#FFC83D;--ink:#14100A;--ok:#5FDBA7;--warn:#FF9585;--link:#8DB8F0;--l:max(16px,env(safe-area-inset-left));--rt:max(16px,env(safe-area-inset-right))}
+:root{--bg:#0F1A2B;--surf:#18263C;--line:#2B3D5A;--tx:#F3F6FB;--mut:#A3B3CB;--dim:#7F91AD;--y:#FFC83D;--ink:#14100A;--ok:#FF7F72;--warn:#5FDBA7;--link:#8DB8F0;--l:max(16px,env(safe-area-inset-left));--rt:max(16px,env(safe-area-inset-right))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{-webkit-text-size-adjust:100%;background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased;font:15px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 main{max-width:600px;margin:auto;padding:calc(10px + env(safe-area-inset-top,0px)) var(--rt) 12px var(--l)}
@@ -51,7 +51,7 @@ details[open]>summary::after,.fold[open]>summary h2::after{transform:rotate(-135
 .card{padding:22px 0 0;margin:0 0 6px}.card+.card,.tk~.card{margin-top:0}
 .card+.card::before,.card+details.card::before{content:"";display:block;border-top:1px solid var(--line);margin-bottom:20px}
 h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:800;line-height:1.35}h2 small{font-size:13px;color:var(--mut);font-weight:600;text-align:right}
-h2 small.need,.need{color:var(--y)!important}.okc{color:var(--ok)!important;font-weight:800}.bad{color:var(--warn)!important}
+h2 small.need,.need{color:var(--warn)!important}.okc{color:var(--ok)!important;font-weight:800}.bad{color:var(--warn)!important}
 .h3{font-size:14px;color:var(--mut);margin:14px 0 6px;font-weight:700}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}.note b{color:var(--tx)}.empty{color:var(--mut);padding:18px 0;margin:0}
 .fold>summary{list-style:none;cursor:pointer}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0;min-height:36px;align-items:center}.fold>summary h2 small{margin-left:auto}.fold[open]>summary h2{margin-bottom:6px}
@@ -69,15 +69,15 @@ select.full{width:100%;min-width:0;min-height:44px;padding:0 8px;border:1px soli
 /* 一列一個目標 */
 .pi{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 0;color:var(--tx)}.pi:last-of-type{border-bottom:0}
 .pbody{flex:1;min-width:0}.pn{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.pn b{font-size:16px;line-height:1.3;overflow-wrap:anywhere}.pn em{font-style:normal;flex:none;font-weight:800;font-size:15px}
-.pb2{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:7px 0 0}.pb2 i{display:block;height:100%;background:var(--y);border-radius:3px}.pb2.ok i{background:var(--ok)}
+.pb2{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:7px 0 0}.pb2 i{display:block;height:100%;background:var(--warn);border-radius:3px}.pb2.ok i{background:var(--ok)}
 .pm{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:5px;font-size:13px;color:var(--mut)}.pm span:last-child{text-align:right}
 .tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));margin:0 0 6px;background:var(--surf);border-radius:12px}.tri button{border:0;background:none;text-align:left;padding:12px 6px 12px 14px;position:relative}.tri button+button::before{content:"";position:absolute;left:0;top:14px;bottom:14px;border-left:1px solid var(--line)}.tri span,.tri em{display:block;font-size:12.5px;color:var(--mut);font-style:normal}.tri b{font-size:25px;line-height:1.3}.tri i{font-style:normal;font-size:15px;color:var(--mut)}
 /* 進度 */
 .prog{padding:8px 0 12px}.ph{display:flex;justify-content:space-between;align-items:baseline}.ph span{font-weight:700}.ph b{font-size:26px;line-height:1.2}
-.bar{height:10px;background:var(--line);border-radius:5px;position:relative;margin:6px 0 7px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--y);border-radius:5px}.bar.ok i{background:var(--ok)}.bar .fc{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--bg)}
+.bar{height:10px;background:var(--line);border-radius:5px;position:relative;margin:6px 0 7px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--warn);border-radius:5px}.bar.ok i{background:var(--ok)}.bar .fc{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--bg)}
 .pl2{display:flex;justify-content:space-between;gap:10px;font-size:14px}.pl2.mut{color:var(--mut);font-size:13px;margin-top:2px}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);margin:4px 0 10px;gap:12px}.kpi span{display:block;font-size:12.5px;color:var(--mut)}.kpi b{font-size:18px;white-space:nowrap}.kpi.ok b{color:var(--ok)}.kpi.bad b{color:var(--warn)}
-.mini{height:4px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}.mini i{display:block;height:100%;background:var(--y)}.mini.ok i{background:var(--ok)}
+.mini{height:4px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}.mini i{display:block;height:100%;background:var(--warn)}.mini.ok i{background:var(--ok)}
 /* 表格 */
 table{width:100%;border-collapse:collapse}th{font-size:12.5px;color:var(--dim);text-align:left;font-weight:600;padding:8px 4px;border-bottom:1px solid var(--line)}td{padding:11px 4px;border-bottom:1px solid #22324c;vertical-align:middle}td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{padding-right:0}
 .r{text-align:right;white-space:nowrap}.rk{width:28px;color:var(--dim);font-size:14px;font-weight:700}.rk.top{color:var(--y)}.nm{font-weight:700;font-size:16px}.gtag{font-size:12.5px;color:var(--mut);margin-left:7px;white-space:nowrap}
@@ -90,7 +90,7 @@ tr.me td{background:var(--surf)}tr.me td:first-child{box-shadow:inset 3px 0 var(
 /* 月曆 */
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.cal .wd{font-size:12.5px;color:var(--dim);text-align:center}
 .cal button{border:0;background:var(--surf);border-radius:8px;padding:5px 0 6px;min-height:62px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px;line-height:1.3;color:var(--tx)}.cal button b{font-size:12px;font-weight:600;color:var(--mut)}.cal button span{font-weight:700;font-size:13px}.cal button i{font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;letter-spacing:-.03em}
-.cal button.off{background:none;color:var(--dim)}.cal button.off span{font-weight:400;font-size:12px}.cal button.ok{background:#5fdba726}.cal button.bad{background:#ff958524}.cal button.bad{color:var(--tx)!important}.cal button.td{box-shadow:inset 0 0 0 1.5px var(--mut)}.cal button[aria-pressed=true],.cal button.rs{box-shadow:inset 0 0 0 2px var(--y)}
+.cal button.off{background:none;color:var(--dim)}.cal button.off span{font-weight:400;font-size:12px}.cal button.ok{background:#ff7f7226}.cal button.bad{background:#5fdba722}.cal button.bad{color:var(--tx)!important}.cal button.td{box-shadow:inset 0 0 0 1.5px var(--mut)}.cal button[aria-pressed=true],.cal button.rs{box-shadow:inset 0 0 0 2px var(--y)}
 .cal.sm2 button{min-height:52px}.cal.sm2 button b{font-size:14px;color:var(--tx);font-weight:700}.cal button.insel{background:var(--y)}.cal button.insel b,.cal button.insel i{color:var(--ink)!important}.cal .est{font-size:10.5px!important;font-weight:400!important;color:var(--dim)}.cal button.insel .est{color:var(--ink)}.cal button:disabled{opacity:.4}
 .calhead{display:flex;justify-content:space-between;align-items:center;color:var(--mut)}.dcal{padding-top:4px}.dcal .seg{margin-bottom:0}.det{background:var(--surf);border-radius:10px;padding:10px 14px;margin-top:10px;font-size:14px}.det div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:9px}.lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}.lg span:not([style])::before{display:none}
@@ -100,7 +100,7 @@ tr.me td{background:var(--surf)}tr.me td:first-child{box-shadow:inset 3px 0 var(
 .owe{padding-top:16px}.owe .pb2{margin-top:0}.owe h2{margin-bottom:8px}
 .cl{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:8px calc(var(--rt)*-1) 0 calc(var(--l)*-1);padding:0 var(--rt) 0 var(--l)}.cl::-webkit-scrollbar{display:none}
 .cb{flex:0 0 124px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:none;border:0;padding:0;color:var(--tx);text-align:left;text-decoration:none}.cb img,.cb>b{width:100%;height:112px;object-fit:contain;background:#fff;border-radius:10px;margin-bottom:3px}.cb>b,.pc>b,.th button>b{display:flex;align-items:center;justify-content:center;color:#555;font-size:12px;background:#fff}
-.cn{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.cp{font-size:14px;font-weight:700}.cp s{color:var(--dim);font-weight:400}.cc{font-size:12px;color:var(--mut)}.cc.near{color:var(--ok)}.clk{font-size:13px;font-weight:700;color:var(--link)}
+.cn{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.cp{font-size:14px;font-weight:700}.cp s{color:var(--dim);font-weight:400}.cc{font-size:12px;color:var(--mut)}.cc.near{color:var(--warn)}.clk{font-size:13px;font-weight:700;color:var(--link)}
 .pc{display:grid;grid-template-columns:68px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);color:var(--tx);text-decoration:none}.pc:last-of-type{border:0}.pc img,.pc>b{width:68px;height:68px;object-fit:contain;background:#fff;border-radius:9px}.pc span b{display:block;font-size:15.5px;line-height:1.35}.pc small{display:block;font-size:12.5px;color:var(--mut)}.pcp{display:block;font-size:15px;font-weight:700}.pc>i{font-style:normal;font-size:13px;font-weight:700;color:var(--link);white-space:nowrap}.pc em.need{font-style:normal;font-size:13px}.rw{display:block;color:var(--y);font-weight:700;font-size:14px}
 .mlk{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:700;text-decoration:none}
 /* 折扣色塊：同色可以互相湊件 */
@@ -125,6 +125,7 @@ tr.me td{background:var(--surf)}tr.me td:first-child{box-shadow:inset 3px 0 var(
 .dcal{padding-bottom:0}.card{padding-top:16px}.how>summary{min-height:40px}.tk+.card,.tk+.note+.card{padding-top:20px}
 .nm{white-space:nowrap}.dtab td:last-child{padding-right:0}.dtab td:first-child{padding-left:0}.dtab tr.me td:first-child{padding-left:9px}.dtab tr.me td:last-child{padding-right:8px}
 .th.few{grid-template-columns:repeat(5,1fr)}.th.few img,.th.few button>b{height:58px}.camp:last-of-type{border-bottom:0}.lbl{display:inline-flex;align-items:center;text-decoration:none}
+.tk .ov{color:#B0141A}.tk .un{color:#0A5C36}.yl{color:var(--y)}.note.bad{color:var(--y)!important}.bad{font-weight:700}
 </style>
 <script>document.write('<script src="/rollcall/staff.js?t='+Math.floor(Date.now()/6e5)+'"><\/script>')</script>
 </head>
@@ -171,7 +172,7 @@ function app(live){window.SYNC={live:live,source:SRC};
   /* 假別一律只顯示「休假」 */
   var LVX=/^(本|國|A$|事|病|喪|無薪|特|加補|補|休)/,nz=function(R){return R&&R.map(function(p){return [p[0],p[1],String(p[2]).split(',').map(function(x){return LVX.test(x.trim())?'休假':x}).join(',')]})};
   window.SCHED={R1:nz(g(/const R1=(\[[\s\S]*?\n\]);/)),R2:nz(g(/const R2=(\[[\s\S]*?\n\]);/)),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=52';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=53';document.body.appendChild(s)});
 }
 /* 酒類獎金實績：沒有這個檔也不影響其他頁 */
 function wine(cb){var s=document.createElement('script');s.src=SRC+'wine-activity-data.js?t='+t;s.onload=s.onerror=cb;document.body.appendChild(s)}
