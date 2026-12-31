@@ -94,7 +94,8 @@ function tiles(ps,limit){if(!ps.length)return '';const n=limit||24,more=ps.lengt
   const one=(x,hide)=>`<button type="button" class="tb${hide?' xh':''}" data-big="${esc(x.big||'')}" data-code="${esc(x.code||'')}" data-cap="${esc(x.cap)}" data-href="${esc(x.href||'')}" data-tag="${esc(x.tag||'')}" aria-label="${esc(x.nm)}">${x.badge||''}${x.small?`<img src="${esc(x.small)}" alt="" loading="lazy">`:`<b>${esc(x.no||'無照片')}</b>`}</button>`;
   return `<span class="th${ps.length<6?' few':''}">${ps.map((x,i)=>one(x,i>=n)).join('')}${more>0?`<button type="button" class="more" data-expand>+${more}</button>`:''}</span>`}
 const chocTile=w=>({nm:w[2],no:w[1],code:w[0],small:smallImg(w),big:w[4]||(w[3]?`thumb/${w[0].slice(0,12)}.webp`:''),cap:w[1]+'　'+w[2],badge:pbadge(promoOf(w[0])),href:w[1]?WIKI_URL+'#c'+w[0]:''});
-function thumbs(c){const W=window.WIKI||{};return tiles((c.products||[]).map(x=>chocTile(W[String(x.code).slice(0,12)]||[String(x.code),'',x.name||'',0,''])))}
+// 只有品號、沒人賣過、圖鑑也沒有的不佔格子（品號清單裡仍看得到）
+function thumbs(c){const W=window.WIKI||{};return tiles((c.products||[]).filter(x=>W[String(x.code).slice(0,12)]||x.sold).map(x=>chocTile(W[String(x.code).slice(0,12)]||[String(x.code),'',x.name||'',0,''])))}
 const liqTile=x=>{const t=(x.tl||[]).map(zoneTxt),s=t.find(q=>/^任/.test(q));return {nm:x.nm,small:x.img,big:x.img,cap:x.nm+(x.pr?'　$'+fmt(x.pr):''),href:x.href,tag:t.join('、'),badge:s?`<em class="pb t85">${esc(s.replace(/\s/g,''))}</em>`:''}};
 const promoTiles=m=>tiles(prodsOf(m).map(x=>x.w?chocTile(x.w):liqTile(x)));
 const wineTiles=a=>tiles(wineProds(a).map(liqTile));
