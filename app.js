@@ -50,9 +50,12 @@ function rankTable(rows,cols){ // rows:[{name,group,v,...}] 已排序
 }
 /* 全站共用的一列：名稱、還差多少、進度條、下方小字。點了進去看商品和排名 */
 function goalRow(o){const ok=o.t>0&&o.v>=o.t;
-  return `<button type="button" class="pi" ${o.attr}><span class="pbody"><span class="pn"><b>${esc(o.name)}</b>${o.tag?`<em class="${ok?'okc':'need'}">${o.tag}</em>`:''}</span>${o.t>0&&me?`<span class="pb2 ${ok?'ok':''}"><i style="width:${clamp(o.v/o.t*100)}%"></i></span>`:''}<span class="pm"><span>${o.l||''}</span><span>${o.r||''}</span></span></span></button>`}
+  return `<button type="button" class="pi" ${o.attr}><span class="pbody"><span class="pn"><b>${esc(o.name)}</b>${o.tag?`<em class="${ok?'okc':'need'}">${o.tag}</em>`:''}</span>${o.t>0&&me?`<span class="pb2 ${ok?'ok':''}"><i style="width:${clamp(o.v/o.t*100)}%"></i></span>`:''}<span class="pm"><span>${o.l||''}${me&&o.t>0&&o.v!==o.t&&!/data-(go|pi)=/.test(o.attr)?`，${gapEl(o.v,o.t)}`:''}</span><span>${o.r||''}</span></span></span></button>`}
 const goalBox=o=>`<div class="camp">${goalRow(o)}${o.tiles||''}</div>`;
 const overTxt=(v,t,u)=>v>t?`超過 ${fmt(v-t)}${u?' '+u:''}`:'剛好達標';
+// 跟目標差幾 %：超過紅、少綠
+const gapPct=(v,t)=>{if(!(t>0))return '';const p=(v/t-1)*100,s=Math.abs(p)<.05&&v!==t?'不到 0.1':Math.abs(p).toFixed(1);return v===t?'':`${v>t?'超過':'少'} ${s}%`};
+const gapEl=(v,t)=>`<b class="${v>=t?'okc':'bad'}">${gapPct(v,t)}</b>`;
 const how=(t,h)=>`<details class="how"><summary>${t}</summary><div>${h}</div></details>`;
 
 
@@ -298,19 +301,19 @@ function ticket(name){
   const I=idealOf(name);if(!I)return '';const t=shiftDay(),same=t.y===Y&&t.m===M;
   const LF=same?leftOf(name,I.base):{left:[],gone:[]},left=LF.left.filter(x=>x.w>0),lw=left.reduce((s,x)=>s+x.w,0),need=Math.max(0,I.T-I.actual);
   const nd=LF.left[0];
-  if(!nd)return `<div class="tk"><div class="tkm"><div class="tkc"><span>${M} 月</span><b>結束</b></div><div class="tkn"><span>非菸整月${need?'還差':'超過'}</span><b class="${need?'un':'ov'}">${fmt(need||I.actual-I.T)}</b></div></div></div>${LF.gone.length?`<p class="note bad">${goneTxt(LF.gone)}</p>`:''}`;
+  if(!nd)return `<div class="tk"><div class="tkm"><div class="tkc"><span>${M} 月</span><b>結束</b></div><div class="tkn"><span>非菸整月${need?'還差':'超過'}</span><b class="${need?'un':'ov'}">${fmt(need||I.actual-I.T)}</b></div></div><p class="tkp last">整月目標 ${fmt(I.T)}，目前 ${pct(I.actual,I.T)}<b class="${need?'un':'ov'}">${gapPct(I.actual,I.T)||'剛好達標'}</b></p></div>${LF.gone.length?`<p class="note bad">${goneTxt(LF.gone)}</p>`:''}`;
   const isT=nd.d===t.d,l9=!nd.w,sh=x=>need&&lw?need*x.w/lw:(I.days[x.d-1].ideal||0),over=I.actual-I.T,C=need?'un':'ov',nx=l9?left[0]:null;
   const td=I.days[t.d-1],off=td&&!onDuty(td);
   return `<div class="tk"><div class="tkh"><b>${isT?'今天的班':'下一班'}</b><span>${M}/${nd.d}（${dowOf(nd.d)}）${!isT&&off?'　今天休假':''}</span></div>
-  <div class="tkm"><div class="tkc"><span>符號</span><b>${esc(nd.code)}</b></div><div class="tkn"><span>${!need?'非菸整月已超過':l9?'非菸整月還差':'非菸要賣到（估）'}</span><b class="${C}">${fmt(!need?over:l9?need:sh(nd))}</b></div></div>
-  <div class="tkf">${l9?`<span>L9 沒有規定要賣多少，賣到的都算業績</span>${nx?`<span>再下一班 <b>${M}/${nx.d} ${esc(nx.code)}</b> ${need?'要賣到約':'理想'} <b>${fmt(sh(nx))}</b></span>`:''}`:`${need?`<span>整月還差<b class="un">${fmt(need)}</b></span>`:`<span>整月目標<b>${fmt(I.T)}</b></span>`}<span>剩下的班<b>${LF.left.length} 班</b></span>${need?`<span>平均每班<b>${left.length?fmt(need/left.length):'—'}</b></span>`:`<span>${isT?'今天':'當天'}理想<b>${fmt(sh(nd))}</b></span>`}`}</div></div>
+  <div class="tkm"><div class="tkc"><span>符號</span><b>${esc(nd.code)}</b></div><div class="tkn"><span>${!need?'非菸整月已超過':l9?'非菸整月還差':'非菸要賣到（估）'}</span><b class="${C}">${fmt(!need?over:l9?need:sh(nd))}</b></div></div>${`<p class="tkp">整月目標 ${fmt(I.T)}，目前 ${pct(I.actual,I.T)}<b class="${C}">${gapPct(I.actual,I.T)||'剛好達標'}</b></p>`}
+  <div class="tkf">${l9?`<span>L9 沒有規定要賣多少，賣到的都算業績</span>${nx?`<span>再下一班 <b>${M}/${nx.d} ${esc(nx.code)}</b> ${need?'要賣到約':'理想'} <b>${fmt(sh(nx))}</b></span>`:''}`:`${need?`<span>整月還差<b class="un">${fmt(need)}</b></span>`:`<span>整月已賣<b>${fmt(I.actual)}</b></span>`}<span>剩下的班<b>${LF.left.length} 班</b></span>${need?`<span>平均每班<b>${left.length?fmt(need/left.length):'—'}</b></span>`:`<span>${isT?'今天':'當天'}理想<b>${fmt(sh(nd))}</b></span>`}`}</div></div>
   ${LF.gone.length?`<p class="note bad">${goneTxt(LF.gone)}</p>`:''}`;
 }
 function monthCard(name){
   const s=salesPeople.find(x=>x.name===name);if(!s)return '';const I=idealOf(name),TN=totNow(name),p=byName[name];
   const N0=nonAt(name),nA=I?I.actual:N0.a,nU=I?I.upto:N0.upto,nP=I&&I.idealNow?nA/I.idealNow*I.T:projDuty(name,nA,nU),tP=projDuty(name,TN.a,TN.upto,TN.base),gap=I?I.actual-I.idealNow:0;
   const rk=f=>[...salesPeople].filter(x=>x.group===p.group).sort((x,y)=>f(y)-f(x)).findIndex(x=>x.name===name)+1;
-  const row=(lab,a,t,pj,mark,r,x)=>!t?`<div class="prog"><div class="ph"><span>${lab}</span><b class="num">${fmt(a)}</b></div><div class="pl2 mut"><span>這個月沒有設個人目標</span></div></div>`:`<div class="prog"><div class="ph"><span>${lab}</span><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div><div class="bar ${a>=t?'ok':''}"><i style="width:${clamp(a/t*100)}%"></i>${mark?`<span class="fc" style="left:${clamp(mark/t*100)}%"></span>`:''}</div><div class="pl2"><span>${fmt(a)}／${fmt(t)}</span><span>${a>=t?`<b class="okc">${overTxt(a,t)}</b>`:`還差 <b class="bad">${fmt(t-a)}</b>`}</span></div>${x?`<div class="pl2 mut pace"><span>${x}</span></div>`:''}<div class="pl2 mut"><span>${GN[p.group]}第 ${r} 名</span><span>月底約 ${pct(pj,t)}（估計）</span></div></div>`;
+  const row=(lab,a,t,pj,mark,r,x)=>!t?`<div class="prog"><div class="ph"><span>${lab}</span><b class="num">${fmt(a)}</b></div><div class="pl2 mut"><span>這個月沒有設個人目標</span></div></div>`:`<div class="prog"><div class="ph"><span>${lab}</span><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div><div class="bar ${a>=t?'ok':''}"><i style="width:${clamp(a/t*100)}%"></i>${mark?`<span class="fc" style="left:${clamp(mark/t*100)}%"></span>`:''}</div><div class="pl2"><span>${fmt(a)}／${fmt(t)}</span><span>${a>=t?`<b class="okc">${overTxt(a,t)}</b>`:`還差 <b class="bad">${fmt(t-a)}</b>`}${a===t?'':`<b class="${a>=t?'okc':'bad'}">（${gapPct(a,t).replace('超過 ','+').replace('少 ','−')}）</b>`}</span></div>${x?`<div class="pl2 mut pace"><span>${x}</span></div>`:''}<div class="pl2 mut"><span>${GN[p.group]}第 ${r} 名</span><span>月底約 ${pct(pj,t)}（估計）</span></div></div>`;
   return `<section class="card"><h2>本月進度<small>到 ${M}/${Math.max(nU,TN.upto)}</small></h2>
   ${row('非菸',nA,s.nonTarget,nP,I?I.idealNow:0,rk(x=>{const J=idealOf(x.name);return (J?J.actual:nonAt(x.name).a)/(x.nonTarget||1)}),I&&nA<s.nonTarget?`照班表到 ${M}/${nU} 該賣 ${fmt(I.idealNow)}，你${gap>=0?`多賣 <b class="okc">${fmt(gap)}</b>`:`少賣 <b class="bad">${fmt(-gap)}</b>`}`:'')}
   ${row('含菸',TN.a,s.totalTarget,tP,0,rk(x=>totNow(x.name).a/(x.totalTarget||1)),'')}
@@ -553,7 +556,7 @@ function viewSales(){
   const cur=p=>{if(k==='total')return totNow(p.name);const I=SC?idealOf(p.name):null;return I?{a:I.actual,upto:I.upto}:nonAt(p.name)};
   const U=Math.max(D,...salesPeople.map(p=>cur(p).upto)),pjU=a=>a/U*monthDays;
   const tot=salesPeople.reduce((s,p)=>s+cur(p).a,0),tgt=salesTargets[1][k]+salesTargets[2][k];
-  const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+cur(p).a,0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)} · 預估 ${pct(pjU(a),t)}</span>${bar(a,t,true,pjU(a))}</div><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div>`}).join('');
+  const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+cur(p).a,0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)}</span><span class="sm">${gapEl(a,t)}，月底約 ${pct(pjU(a),t)}（估計）</span>${bar(a,t,true,pjU(a))}</div><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div>`}).join('');
   const nonI=k==='non'&&SC;
   // 非菸模式：實績統一用理想計算的同一截止日（累計表＋日報），避免兩個數字日期不同
   const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=nonI?idealOf(p.name):null;const c=cur(p),v=c.a,upto=c.upto;return {name:p.name,group:p.group,v,t:p[tk],id:I?I.idealNow:null,est:I&&I.est,pj:I&&I.idealNow?v/I.idealNow*I.T:projDuty(p.name,v,upto,c.base)}}).sort((a,b)=>{if(!nonI)return b.v-a.v;const r=x=>x.id?x.v/x.id:-1;return r(b)-r(a)||b.v-a.v});
