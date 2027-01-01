@@ -128,6 +128,7 @@ tr.me td{background:var(--surf)}tr.me td:first-child{box-shadow:inset 3px 0 var(
 .tk .ov{color:#B0141A}.tk .un{color:#0A5C36}.yl{color:var(--y)}.note.bad{color:var(--y)!important}.bad{font-weight:700}
 .tkp{margin:-6px 0 14px;font-size:14px;display:flex;justify-content:space-between;align-items:baseline;font-weight:600}.tkp b{font-size:17px}.tkp.last{margin-bottom:10px}.tkp.last+.stp{margin-bottom:0}.row .sm b{display:inline;font-size:12.5px}
 .stp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;font-size:13px;color:var(--mut)}.stp span{background:var(--surf);border-radius:8px;padding:7px 10px}.stp b,.row .l .stp b{display:block;font-size:16px;color:var(--tx)}.tk .stp{margin:0 0 14px;color:var(--ink)}.tk .stp span{background:#14100a14}.tk .stp b{color:var(--ink);font-size:18px}
+.nxb{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px;padding:0 16px;margin:0 0 12px;background:var(--surf);border:1px solid var(--y);border-radius:12px;color:var(--tx);text-align:left}.nxb b{font-size:16px;color:var(--y)}.nxb span{font-size:13px;color:var(--mut)}div.pi{cursor:default}.pm span:only-child{text-align:left}
 </style>
 <script>document.write('<script src="/rollcall/staff.js?t='+Math.floor(Date.now()/6e5)+'"><\/script>')</script>
 </head>
@@ -174,7 +175,7 @@ function app(live){window.SYNC={live:live,source:SRC};
   /* 假別一律只顯示「休假」 */
   var LVX=/^(本|國|A$|事|病|喪|無薪|特|加補|補|休)/,nz=function(R){return R&&R.map(function(p){return [p[0],p[1],String(p[2]).split(',').map(function(x){return LVX.test(x.trim())?'休假':x}).join(',')]})};
   window.SCHED={R1:nz(g(/const R1=(\[[\s\S]*?\n\]);/)),R2:nz(g(/const R2=(\[[\s\S]*?\n\]);/)),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=55';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=56';document.body.appendChild(s)});
 }
 /* 酒類獎金實績：沒有這個檔也不影響其他頁 */
 function wine(cb){var s=document.createElement('script');s.src=SRC+'wine-activity-data.js?t='+t;s.onload=s.onerror=cb;document.body.appendChild(s)}
