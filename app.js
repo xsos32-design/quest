@@ -8,6 +8,17 @@ const clamp=v=>Math.max(0,Math.min(100,v));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
 /* ---------- 期間與預估 ---------- */
+/* 換月：原站還停在上個月、但日報或累計表已經有新月份時，用點名表的名單和日報組出新月份（NEW）。
+   VM＝正在看已結算的月份；MONS＝上方的月份切換 */
+const NM=window.NEWM||'',NEW=!!NM,VM=window.VM||'';
+if(NEW)(()=>{const D0=window.DAILY||{},ks=[...Object.keys(D0),...(window.SNAPS||[]).map(s=>s.through)].filter(k=>k.slice(0,7)===NM).sort();
+  const al=(window.STAFF&&STAFF.alias)||{},old=Object.fromEntries(data.people.map(p=>[p.name,p])),real=n=>Object.keys(old).find(k=>k===n||al[k]===n)||n,L=[],add=(n,g)=>{n=real(n);if(n&&!L.some(p=>p.name===n))L.push({id:(old[n]||{}).id||n,name:n,group:g,values:{}})};
+  const sc=window.SCHED||{};(sc.R1||[]).forEach(r=>add(r[1],1));(sc.R2||[]).forEach(r=>add(r[1],2));
+  Object.keys(D0).filter(k=>k.slice(0,7)===NM).forEach(k=>Object.keys(D0[k]).forEach(n=>add(n,(old[n]||{}).group||1)));
+  (window.SNAPS||[]).filter(s=>s.through.slice(0,7)===NM).forEach(s=>Object.keys(s.non).forEach(n=>add(n,(old[n]||{}).group||1)));
+  data.report={from:NM+'-01',through:ks[ks.length-1]};data.people=L;data.personalTargets={};people.length=0;
+  salesPeople.splice(0,salesPeople.length,...L.map(p=>({id:p.id,name:p.name,group:p.group,tobacco:0,non:0,total:0,nonTarget:0,totalTarget:0})));
+  const gt=(window.SNAPS||[]).filter(s=>s.gt&&s.through.slice(0,7)===NM).pop();[1,2].forEach(g=>{salesTargets[g]=gt?{non:gt.gt[g][0],total:gt.gt[g][1]}:{non:0,total:0}})})();
 const rep=data.report;
 const [Y,M,D]=rep.through.split('-').map(Number);
 /* 日報常在還沒結完時截圖。前後兩天都有累計表的日子，以累計差為準更正日報；被改的人標 x，不顯示酒巧拆分 */
@@ -156,11 +167,11 @@ function schedOf(name){
 function snapsFor(name){
   const list=(window.SNAPS||[]).map(s=>({through:s.through,v:s.non[name]})).filter(s=>s.v!=null);
   const live=salesPeople.find(p=>p.name===name);
-  if(live&&(!list.length||list[list.length-1].through<rep.through))list.push({through:rep.through,v:live.non,live:true});
+  if(live&&!NEW&&(!list.length||list[list.length-1].through<rep.through))list.push({through:rep.through,v:live.non,live:true});
   return list.filter(s=>s.through.slice(0,7)===rep.through.slice(0,7)).map(s=>({...s,day:Number(s.through.slice(8))}));
 }
 /* 沒有理想可算的人（整月 L9）：最新累計表＋之後的日報 */
-function nonAt(name){const l=snapsFor(name).pop();let a=l?l.v:0,upto=l?l.day:D;for(let d=upto+1;d<=monthDays;d++){const r=(window.DAILY||{})[dkey(d)];if(r){a+=r[name]?r[name][1]+r[name][2]:0;upto=d}}return {a,upto}}
+function nonAt(name){const l=snapsFor(name).pop();let a=l?l.v:0,upto=l?l.day:NEW?0:D;for(let d=upto+1;d<=monthDays;d++){const r=(window.DAILY||{})[dkey(d)];if(r){a+=r[name]?r[name][1]+r[name][2]:0;upto=d}}return {a,upto}}
 const dkey=d=>`${Y}-${String(M).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 /* 沒有日報的日子，自己用累計表算：後一張累計 − 前一張累計 − 中間有日報的天數。
    一段缺兩天以上時照班表分：只有一天上班就全算那天；都有上班才照符號權值拆（split，估計） */
@@ -185,8 +196,8 @@ const projDuty=(name,a,upto,base)=>{const n=dutyN(name,upto,base);return n?a/n*d
 // 剩下的班：從今天起、還沒有業績資料的；gone＝已經過去但業績還沒進來的班
 function leftOf(name,base){const ds=(schedOf(name)||[]).filter(x=>x.d>base&&onDuty(x)&&!(window.DAILY||{})[dkey(x.d)]),t=todayD();return {left:ds.filter(x=>x.d>=t),gone:ds.filter(x=>x.d<t)}}
 const goneTxt=g=>g.length?`${g.map(x=>`${M}/${x.d}（${esc(x.code)}）`).join('、')}的業績還沒進來，補上後數字會變`:'';
-const totSnap=()=>memo('totSnap',()=>(window.SNAPS||[]).filter(s=>s.tot&&s.through.slice(0,7)===rep.through.slice(0,7)&&s.through>=rep.through).pop()||null);
-function totNow(name){const p=salesPeople.find(x=>x.name===name),L=totSnap(),ok=L&&L.tot[name]!=null;let a=ok?L.tot[name]:p.total,base=ok?Number(L.through.slice(8)):D,upto=base;for(let d=base+1;d<=monthDays;d++){const day=(window.DAILY||{})[dkey(d)];if(!day)continue;a+=day[name]?day[name][0]:0;upto=d}return {a,upto,base}}
+const totSnap=()=>memo('totSnap',()=>(window.SNAPS||[]).filter(s=>s.tot&&s.through.slice(0,7)===rep.through.slice(0,7)&&(NEW||s.through>=rep.through)).pop()||null);
+function totNow(name){const p=salesPeople.find(x=>x.name===name),L=totSnap(),ok=L&&L.tot[name]!=null;let a=ok?L.tot[name]:p.total,base=ok?Number(L.through.slice(8)):NEW?0:D,upto=base;for(let d=base+1;d<=monthDays;d++){const day=(window.DAILY||{})[dkey(d)];if(!day)continue;a+=day[name]?day[name][0]:0;upto=d}return {a,upto,base}}
 function idealOf(name){return memo('I'+name,()=>idealOf0(name))}
 function idealOf0(name){
   const s=salesPeople.find(p=>p.name===name),days=schedOf(name);if(!s||!days)return null;
@@ -242,20 +253,20 @@ function idealCard(name){
   const today=I.upto;
   let cells='';for(let i=0;i<lead;i++)cells+='<span></span>';
   days.forEach(x=>{const sp=segOf(x.d);let cls=onDuty(x)?'':'off';
-    if(x.act!=null&&(x.w||x.act))cls+=x.act>=x.ideal?' ok':' bad';else if(sp&&x.w)cls+=sp.seg>=sp.segIdeal?' ok':' bad';if(!sp&&x.act==null)cls+=' fut';if(x.d===today)cls+=' td';
-    cells+=`<button type="button" class="${cls}" data-cal="${x.d}" aria-pressed="${calSel===x.d}"><b>${x.d}</b><span>${esc(x.code||'—')}</span><i class="${x.act!=null&&(x.w||x.act)?(x.act>=x.ideal?'okc':'bad'):''}">${x.act!=null&&x.w?(x.act>=x.ideal?'+':'−')+wan(Math.abs(x.act-x.ideal)):x.act!=null&&x.act?'+'+wan(x.act):x.w?wan(x.ideal):''}</i></button>`});
+    if(!I.T)cls+='';else if(x.act!=null&&(x.w||x.act))cls+=x.act>=x.ideal?' ok':' bad';else if(sp&&x.w)cls+=sp.seg>=sp.segIdeal?' ok':' bad';if(!sp&&x.act==null)cls+=' fut';if(x.d===today)cls+=' td';
+    cells+=`<button type="button" class="${cls}" data-cal="${x.d}" aria-pressed="${calSel===x.d}"><b>${x.d}</b><span>${esc(x.code||'—')}</span><i class="${I.T&&x.act!=null&&(x.w||x.act)?(x.act>=x.ideal?'okc':'bad'):''}">${!I.T?(x.act!=null&&onDuty(x)||x.act?wan(x.act):''):x.act!=null&&x.w?(x.act>=x.ideal?'+':'−')+wan(Math.abs(x.act-x.ideal)):x.act!=null&&x.act?'+'+wan(x.act):x.w?wan(x.ideal):''}</i></button>`});
   let det='';
   if(calSel&&days[calSel-1]){const x=days[calSel-1],sp=segOf(x.d);
     det=`<div class="det"><div><b>${M}/${x.d}　${esc(x.raw||'—')}${x.run?'（'+esc(x.run)+'）':''}</b><span>權值 ${x.w?Math.round(x.w*15)+'/15':'0'}</span></div>
-    <div><span>當天理想</span><b>${fmt(x.ideal)}</b></div><div><span>累計理想（至 ${M}/${x.d}）</span><b>${fmt(x.cum)}</b></div>
-    ${(()=>{const k=symKey(x.code||'');if(!k)return '';const S=symData('non',1);const b=S.by[k];return b?`<div><span>${esc(k)} 符號平均（日報）</span><b>${fmt(b.avg)}</b></div>`:''})()}${x.act!=null?`<div><span>當天實際（${FIXED[dkey(x.d)]?'累計表相減算出來':(window.DAILY||{})[dkey(x.d)]?'日報 酒＋巧，估':((derived()[x.d]||{})[name]||{}).split?'累計表相減，再照班次拆，估':'累計表相減算出來'}）</span><b>${fmt(x.act)}</b></div><div><span>當天差距／達成</span><b class="${x.act>=x.ideal?'okc':'bad'}">${x.act>=x.ideal?'+':''}${fmt(x.act-x.ideal)}　${x.ideal?pct(x.act,x.ideal):onDuty(x)?'L9 不計理想':'休假日'}</b></div>`:''}
-    ${sp?`<div><span>${sp.from===sp.day?`${M}/${sp.day} 實際`:`${M}/${sp.from}–${sp.day} 合計實際`}</span><b>${fmt(sp.seg)}</b></div><div><span>同期理想</span><b>${fmt(sp.segIdeal)}</b></div><div><span>差距／達成</span><b class="${sp.seg>=sp.segIdeal?'okc':'bad'}">${sp.seg>=sp.segIdeal?'+':''}${fmt(sp.seg-sp.segIdeal)}　${pct(sp.seg,sp.segIdeal)}</b></div>${sp.day===x.d?`<div><span>累計實際（至 ${M}/${sp.day}）</span><b>${fmt(sp.v)}　${pct(sp.v,sp.cumIdeal)}</b></div>`:''}`:(x.act==null?'<div><span>實際</span><span>尚無資料</span></div>':'')}</div>`}
+    ${!I.T?'':`<div><span>當天理想</span><b>${fmt(x.ideal)}</b></div><div><span>累計理想（至 ${M}/${x.d}）</span><b>${fmt(x.cum)}</b></div>`}
+    ${(()=>{const k=symKey(x.code||'');if(!k)return '';const S=symData('non',1);const b=S.by[k];return b?`<div><span>${esc(k)} 符號平均（日報）</span><b>${fmt(b.avg)}</b></div>`:''})()}${x.act!=null?`<div><span>當天實際（${FIXED[dkey(x.d)]?'累計表相減算出來':(window.DAILY||{})[dkey(x.d)]?'日報 酒＋巧，估':((derived()[x.d]||{})[name]||{}).split?'累計表相減，再照班次拆，估':'累計表相減算出來'}）</span><b>${fmt(x.act)}</b></div><div${I.T?'':' hidden'}><span>當天差距／達成</span><b class="${x.act>=x.ideal?'okc':'bad'}">${x.act>=x.ideal?'+':''}${fmt(x.act-x.ideal)}　${x.ideal?pct(x.act,x.ideal):onDuty(x)?'L9 不計理想':'休假日'}</b></div>`:''}
+    ${sp?`<div><span>${sp.from===sp.day?`${M}/${sp.day} 實際`:`${M}/${sp.from}–${sp.day} 合計實際`}</span><b>${fmt(sp.seg)}</b></div><div${I.T?'':' hidden'}><span>同期理想</span><b>${fmt(sp.segIdeal)}</b></div><div${I.T?'':' hidden'}><span>差距／達成</span><b class="${sp.seg>=sp.segIdeal?'okc':'bad'}">${sp.seg>=sp.segIdeal?'+':''}${fmt(sp.seg-sp.segIdeal)}　${pct(sp.seg,sp.segIdeal)}</b></div>${sp.day===x.d?`<div><span>累計實際（至 ${M}/${sp.day}）</span><b>${fmt(sp.v)}　${pct(sp.v,sp.cumIdeal)}</b></div>`:''}`:(x.act==null?'<div><span>實際</span><span>尚無資料</span></div>':'')}</div>`}
   return `<div class="card"><h2>每天的班和業績<small>點日期看明細</small></h2>
   ${I.miss.length?`<p class="note bad">缺 ${I.miss.map(x=>M+'/'+x.d).join('、')} 的業績，這幾天先不算</p>`:''}
   <div class="cal">${['一','二','三','四','五','六','日'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells}</div>${det}
-  <div class="lg"><span style="--c:var(--ok)">比理想多</span><span style="--c:var(--warn)">比理想少</span><span>灰字是那天的目標</span></div>
+  ${!I.T?`<p class="note">有數字的是當天非菸賣多少。${M} 月目標公告後，會加上每天該賣多少和多賣、少賣。</p></div>`:`<div class="lg"><span style="--c:var(--ok)">比理想多</span><span style="--c:var(--warn)">比理想少</span><span>灰字是那天的目標</span></div>
   <details class="how"><summary>看累計走勢</summary><div>${trendSvg(I)}</div></details>
-  ${how('理想怎麼算',`整月非菸目標 ${fmt(I.T)} 元，照每天符號的權值分到各天：L1、L2＝1；44＝8/15；3、$、5、7、8＝6/15；6＝4/15；45上、45下＝3/15；1上、1下、2、外2＝1/15；L9 和休假＝0。${I.est?`<br>實際＝非菸累計表（到 ${M}/${I.base}）加上之後日報的巧克力＋酒類。`:''}<br>沒有日報的日子，用前後兩張累計表相減。`)}</div>`;
+  ${how('理想怎麼算',`整月非菸目標 ${fmt(I.T)} 元，照每天符號的權值分到各天：L1、L2＝1；44＝8/15；3、$、5、7、8＝6/15；6＝4/15；45上、45下＝3/15；1上、1下、2、外2＝1/15；L9 和休假＝0。${I.est?`<br>實際＝${I.base?`非菸累計表（到 ${M}/${I.base}）加上之後`:''}日報的巧克力＋酒類。`:''}<br>沒有日報的日子，用前後兩張累計表相減。`)}</div>`}`;
 }
 
 
@@ -275,7 +286,7 @@ function symData(metric,all){
 }
 function viewSym(){
   const S=symData(symMetric),keys=SYM_ORDER.filter(k=>S.by[k]);
-  const dates=Object.keys(window.DAILY||{}).sort();
+  const dates=Object.keys(window.DAILY||{}).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort();
   const lab=symMetric==='total'?'含菸總額':'非菸（酒＋巧）';
   const symRows=keys.map(k=>{const b=S.by[k],open=symOpen===k;
     const list=open?S.recs.filter(r=>r.key===k).sort((a,c)=>c.v-a.v).map(r=>`<div class="row"><div class="l"><b class="${r.name===me?'yl':''}">${esc(r.name)} <span class="sm" style="display:inline">${M}/${r.d}・${esc(r.code)}</span></b></div><span class="tag ${r.v>=b.avg?'ok':'no'}">${fmt(r.v)}</span></div>`).join(''):'';
@@ -305,6 +316,10 @@ function ticket(name){
   const LF=same?leftOf(name,I.base):{left:[],gone:[]},left=LF.left.filter(x=>x.w>0),lw=left.reduce((s,x)=>s+x.w,0),need=Math.max(0,I.T-I.actual);
   const nd=LF.left[0];
   if(!nd)return `<div class="tk"><div class="tkm"><div class="tkc"><span>${M} 月</span><b>結束</b></div><div class="tkn"><span>非菸整月${need?'還差':'超過'}</span><b class="${need?'un':'ov'}">${fmt(need||I.actual-I.T)}</b></div></div><p class="tkp last">整月目標 ${fmt(I.T)}，目前 ${pct(I.actual,I.T)}<b class="${need?'un':'ov'}">${gapPct(I.actual,I.T)||'剛好達標'}</b></p>${stepRow(I.actual,I.T)}</div>${LF.gone.length?`<p class="note bad">${goneTxt(LF.gone)}</p>`:''}`;
+  if(!I.T)return `<div class="tk"><div class="tkh"><b>${nd.d===t.d?'今天的班':'下一班'}</b><span>${M}/${nd.d}（${dowOf(nd.d)}）${nd.d!==t.d&&I.days[t.d-1]&&!onDuty(I.days[t.d-1])?'　今天休假':''}</span></div>
+  <div class="tkm"><div class="tkc"><span>符號</span><b>${esc(nd.code)}</b></div><div class="tkn"><span>非菸這個月已賣</span><b>${fmt(I.actual)}</b></div></div>
+  <p class="tkp last">${M} 月個人目標還沒公告，有了才能算這班要賣多少</p><div class="tkf"><span>這個月共<b>${I.days.filter(onDuty).length} 班</b></span><span>剩下的班<b>${LF.left.length} 班</b></span></div></div>
+  ${LF.gone.length?`<p class="note bad">${goneTxt(LF.gone)}</p>`:''}`;
   const isT=nd.d===t.d,l9=!nd.w,sh=x=>need&&lw?need*x.w/lw:(I.days[x.d-1].ideal||0),over=I.actual-I.T,C=need?'un':'ov',nx=l9?left[0]:null;
   const td=I.days[t.d-1],off=td&&!onDuty(td);
   return `<div class="tk"><div class="tkh"><b>${isT?'今天的班':'下一班'}</b><span>${M}/${nd.d}（${dowOf(nd.d)}）${!isT&&off?'　今天休假':''}</span></div>
@@ -316,14 +331,15 @@ function monthCard(name){
   const s=salesPeople.find(x=>x.name===name);if(!s)return '';const I=idealOf(name),TN=totNow(name),p=byName[name];
   const N0=nonAt(name),nA=I?I.actual:N0.a,nU=I?I.upto:N0.upto,nP=I&&I.idealNow?nA/I.idealNow*I.T:projDuty(name,nA,nU),tP=projDuty(name,TN.a,TN.upto,TN.base),gap=I?I.actual-I.idealNow:0;
   const rk=f=>[...salesPeople].filter(x=>x.group===p.group).sort((x,y)=>f(y)-f(x)).findIndex(x=>x.name===name)+1;
-  const row=(lab,a,t,pj,mark,r,x)=>!t?`<div class="prog"><div class="ph"><span>${lab}</span><b class="num">${fmt(a)}</b></div><div class="pl2 mut"><span>這個月沒有設個人目標</span></div></div>`:`<div class="prog"><div class="ph"><span>${lab}</span><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div><div class="bar ${a>=t?'ok':''}"><i style="width:${clamp(a/t*100)}%"></i>${mark?`<span class="fc" style="left:${clamp(mark/t*100)}%"></span>`:''}</div><div class="pl2"><span>${fmt(a)}／${fmt(t)}</span><span>${a>=t?`<b class="okc">${overTxt(a,t)}</b>`:`還差 <b class="bad">${fmt(t-a)}</b>`}${a===t?'':`<b class="${a>=t?'okc':'bad'}">（${gapPct(a,t).replace('超過 ','+').replace('少 ','−')}）</b>`}</span></div>${x?`<div class="pl2 mut pace"><span>${x}</span></div>`:''}${lab==='非菸'&&I?'':stepRow(a,t)}<div class="pl2 mut"><span>${GN[p.group]}第 ${r} 名</span><span>月底約 ${pct(pj,t)}（估計）</span></div></div>`;
+  const row=(lab,a,t,pj,mark,r,x)=>!t?`<div class="prog"><div class="ph"><span>${lab}</span><b class="num">${fmt(a)}</b></div><div class="pl2 mut"><span>${NEW?`${M} 月目標還沒公告`:'這個月沒有設個人目標'}</span><span>${GN[p.group]}第 ${r} 名</span></div></div>`:`<div class="prog"><div class="ph"><span>${lab}</span><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div><div class="bar ${a>=t?'ok':''}"><i style="width:${clamp(a/t*100)}%"></i>${mark?`<span class="fc" style="left:${clamp(mark/t*100)}%"></span>`:''}</div><div class="pl2"><span>${fmt(a)}／${fmt(t)}</span><span>${a>=t?`<b class="okc">${overTxt(a,t)}</b>`:`還差 <b class="bad">${fmt(t-a)}</b>`}${a===t?'':`<b class="${a>=t?'okc':'bad'}">（${gapPct(a,t).replace('超過 ','+').replace('少 ','−')}）</b>`}</span></div>${x?`<div class="pl2 mut pace"><span>${x}</span></div>`:''}${lab==='非菸'&&I?'':stepRow(a,t)}<div class="pl2 mut"><span>${GN[p.group]}第 ${r} 名</span><span>月底約 ${pct(pj,t)}（估計）</span></div></div>`;
   return `<section class="card"><h2>本月進度<small>到 ${M}/${Math.max(nU,TN.upto)}</small></h2>
   ${row('非菸',nA,s.nonTarget,nP,I?I.idealNow:0,rk(x=>{const J=idealOf(x.name);return (J?J.actual:nonAt(x.name).a)/(x.nonTarget||1)}),I&&nA<s.nonTarget?`照班表到 ${M}/${nU} 該賣 ${fmt(I.idealNow)}，你${gap>=0?`多賣 <b class="okc">${fmt(gap)}</b>`:`少賣 <b class="bad">${fmt(-gap)}</b>`}`:'')}
   ${row('含菸',TN.a,s.totalTarget,tP,0,rk(x=>totNow(x.name).a/(x.totalTarget||1)),'')}
-  ${how('數字怎麼來的',`非菸進度條上的白線＝照你排到的符號，到今天應該賣到的位置；多賣或少賣是跟白線比，不是跟整月目標比。符號越重要的班，分到的目標越多，L9 和休假不算。<br>月底約＝照目前每班平均推估到整月 ${dutyN(name,monthDays)} 班，是估計。票上的「要賣到」＝還差的金額分給剩下的班，凌晨 6 點前算前一天的班。`)}</section>`;
+  ${!s.nonTarget&&NEW?'':how('數字怎麼來的',`非菸進度條上的白線＝照你排到的符號，到今天應該賣到的位置；多賣或少賣是跟白線比，不是跟整月目標比。符號越重要的班，分到的目標越多，L9 和休假不算。<br>月底約＝照目前每班平均推估到整月 ${dutyN(name,monthDays)} 班，是估計。票上的「要賣到」＝還差的金額分給剩下的班，凌晨 6 點前算前一天的班。`)}</section>`;
 }
 /* 三種活動混在一起排，最接近拿到的在最上面 */
 function nearCard(name){
+  if(NEW)return `<section class="card"><h2>${M} 月活動<small>個人進度等原站更新才看得到</small></h2><div class="tri"><button data-gs="promo"><span>每月促銷</span><b>折扣</b><em>酒類、巧克力</em></button><button data-gs="push"><span>百元券</span><b>活動</b><em>幾盒拿 1 張</em></button><button data-gs="wk"><span>酒類獎金</span><b>獎金</b><em>賣什麼有獎</em></button></div></section>`;
   const its=[];
   const pA=metrics.filter(m=>m.pt>0),pDone=pA.filter(m=>val(name,m.col)>=m.pt).length;
   pA.forEach(m=>{const v=val(name,m.col);if(v>=m.pt)return;its.push({k:v/m.pt,attr:`data-pgo="${m.col}"`,name:shortName(m.name),tag:`還差 ${fmt(m.pt-v)} ${m.unit}`,v,t:m.pt,l:'每月促銷',r:`${fmt(v)}／${fmt(m.pt)} ${m.unit}`,tiles:promoTiles(m)})});
@@ -332,10 +348,10 @@ function nearCard(name){
   const wm=wineMine(name),wg=wm.filter(x=>!x.gap).reduce((s,x)=>s+x.a.reward,0);
   wm.forEach(x=>{if(!x.gap)return;its.push({k:x.r,attr:`data-wgo="${x.i}"`,name:wName(x.a),tag:`再 ${fmt(x.gap)} 元`,v:x.v,t:x.a.target,l:`拿 ${fmt(x.a.reward)} 元獎金`,r:`${fmt(x.v)}／${fmt(x.a.target)}`,tiles:wineTiles(x.a)})});
   if(!its.length&&!ps.length)return '';its.sort((x,y)=>y.k-x.k);
-  const top=its.slice(0,NX?0:5),rest=its.slice(NX?0:5);
-  return `<section class="card"><h2>${NX?`${M} 月活動結算<small>資料到 ${md(rep.through)}</small>`:'快拿到的<small>最接近的在最上面</small>'}</h2>
+  const top=its.slice(0,NX||VM?0:5),rest=its.slice(NX||VM?0:5);
+  return `<section class="card"><h2>${NX||VM?`${M} 月活動結算<small>資料到 ${md(rep.through)}</small>`:'快拿到的<small>最接近的在最上面</small>'}</h2>
   <div class="tri"><button data-gs="promo"><span>每月促銷</span><b class="num">${pDone}<i>／${pA.length}</i></b><em>項達標</em></button>${ps.length?`<button data-gs="push"><span>百元券</span><b class="num">${tv}</b><em>張，${fmt(tv*100)} 元</em></button>`:''}${wm.length?`<button data-gs="wk"><span>酒類獎金</span><b class="num">${fmt(wg)}</b><em>元，${wm.filter(x=>!x.gap).length} 項達標</em></button>`:''}</div>
-  ${top.map(goalBox).join('')}${rest.length?`<details class="more"><summary>${NX?`沒拿到的 ${rest.length} 項`:`其他 ${rest.length} 項`}</summary>${rest.map(goalBox).join('')}</details>`:''}</section>`;
+  ${top.map(goalBox).join('')}${rest.length?`<details class="more"><summary>${NX||VM?`沒拿到的 ${rest.length} 項`:`其他 ${rest.length} 項`}</summary>${rest.map(goalBox).join('')}</details>`:''}</section>`;
 }
 function shotData(name){
   const I=idealOf(name),s=salesPeople.find(x=>x.name===name),p=byName[name]||{group:0};
@@ -343,7 +359,7 @@ function shotData(name){
   const items=metrics.filter(m=>m.pt>0),done=items.filter(m=>val(name,m.col)>=m.pt).length;
   const act=I?I.actual:(s?nonAt(name).a:0),T=s?s.nonTarget:0;
   let symTxt='—';try{const S=symData('non',1),q=S.people.find(x=>x.name===name);if(q&&q.exp)symTxt=(q.act/q.exp*100).toFixed(0)+'%'}catch(e){}
-  const grp=salesPeople.filter(x=>x.group===p.group).map(x=>{const J=idealOf(x.name);return {n:x.name,r:x.nonTarget?(J?J.actual:nonAt(x.name).a)/x.nonTarget:0}}).sort((a,b)=>b.r-a.r);
+  const grp=salesPeople.filter(x=>x.group===p.group).map(x=>{const J=idealOf(x.name);return {n:x.name,r:(J?J.actual:nonAt(x.name).a)/(x.nonTarget||1)}}).sort((a,b)=>b.r-a.r);
   return {name:ALIAS[name]||name,g:GN[p.group]||'',act,T,I,tv,done,n:items.length,symTxt,rank:grp.findIndex(x=>x.n===name)+1,gn:grp.length,upto:I?I.upto:D};
 }
 function makeShot(name){
@@ -354,19 +370,19 @@ function makeShot(name){
   x.textBaseline='alphabetic';x.textAlign='left';
   x.fillStyle='#A3B3CB';x.font=F(600,34);x.fillText(`${M} 月份個人達成戰報・資料到 ${M}/${d.upto}`,70,110);
   const tg=x.createLinearGradient(70,0,700,0);tg.addColorStop(0,'#F3F6FB');tg.addColorStop(.55,'#F3F6FB');tg.addColorStop(1,'#F3F6FB');x.fillStyle=tg;x.font=F(800,96);x.fillText(d.name,70,225);
-  x.fillStyle='#A3B3CB';x.font=F(600,36);x.fillText(`${d.g}・非菸完成率第 ${d.rank}／${d.gn} 名`,70,285);
+  x.fillStyle='#A3B3CB';x.font=F(600,36);x.fillText(`${d.g}・非菸${d.T?'完成率':''}第 ${d.rank}／${d.gn} 名`,70,285);
   // 主進度
   const r=d.T?d.act/d.T:0;rr(70,340,W-140,330,36);x.fillStyle='#18263C';x.fill();x.strokeStyle='#2B3D5A';x.lineWidth=2;x.stroke();
-  x.fillStyle='#A3B3CB';x.font=F(600,36);x.fillText('非菸・整月完成',110,410);
-  x.fillStyle=r>=1?'#FF7F72':'#5FDBA7';x.font=F(800,150);x.fillText((r*100).toFixed(1)+'%',110,555);
-  rr(110,590,W-220,26,13);x.fillStyle='#2B3D5A';x.fill();rr(110,590,Math.max(26,(W-220)*Math.min(1,r)),26,13);x.fillStyle=r>=1?'#FF7F72':'#5FDBA7';x.fill();
-  x.fillStyle='#F3F6FB';x.font=F(600,34);x.fillText(`已賣 ${fmt(d.act)} ／ 目標 ${fmt(d.T)}`,110,650);
+  x.fillStyle='#A3B3CB';x.font=F(600,36);x.fillText(d.T?'非菸・整月完成':'非菸・這個月已賣',110,410);
+  x.fillStyle=r>=1?'#FF7F72':'#5FDBA7';x.font=F(800,150);if(!d.T)x.fillStyle='#FFC83D';x.fillText(d.T?(r*100).toFixed(1)+'%':fmt(d.act),110,555);
+  if(d.T){rr(110,590,W-220,26,13);x.fillStyle='#2B3D5A';x.fill();rr(110,590,Math.max(26,(W-220)*Math.min(1,r)),26,13);x.fillStyle=r>=1?'#FF7F72':'#5FDBA7';x.fill();}
+  x.fillStyle='#F3F6FB';x.font=F(600,34);x.fillText(d.T?`已賣 ${fmt(d.act)} ／ 目標 ${fmt(d.T)}`:`${M} 月目標還沒公告`,110,650);
   // 四格
   const box=(i,lab,v,sub,col)=>{const bx=70+(i%2)*(W-140+30)/2,by=710+Math.floor(i/2)*250,bw=(W-140-30)/2;rr(bx,by,bw,220,30);x.fillStyle='#18263C';x.fill();x.strokeStyle='#2B3D5A';x.stroke();
     x.fillStyle='#A3B3CB';x.font=F(600,32);x.fillText(lab,bx+34,by+60);x.fillStyle=col||'#F3F6FB';x.font=F(800,76);x.fillText(v,bx+34,by+145);x.fillStyle='#A3B3CB';x.font=F(500,28);x.fillText(sub,bx+34,by+192)};
-  if(d.I){const gp=d.I.actual-d.I.idealNow;box(0,'今天該到',pct(d.I.actual,d.I.idealNow),(gp>=0?'多賣 ':'少賣 ')+fmt(Math.abs(gp))+' 元',gp>=0?'#FF7F72':'#5FDBA7')}else box(0,'今天該到','—','沒有班表資料');
-  box(1,'百元券',d.tv+' 張','百元券 NT$ '+fmt(d.tv*100),'#FFC83D');
-  box(2,'每月促銷',`${d.done}／${d.n}`,'項達標',d.done===d.n&&d.n?'#FF7F72':'#F3F6FB');
+  if(d.I&&!d.T)box(0,'含菸已賣',fmt(totNow(name).a),'菸＋酒＋巧克力','#F3F6FB');else if(d.I){const gp=d.I.actual-d.I.idealNow;box(0,'今天該到',pct(d.I.actual,d.I.idealNow),(gp>=0?'多賣 ':'少賣 ')+fmt(Math.abs(gp))+' 元',gp>=0?'#FF7F72':'#5FDBA7')}else box(0,'今天該到','—','沒有班表資料');
+  box(1,'百元券',NEW?'—':d.tv+' 張',NEW?'資料還沒進來':'百元券 NT$ '+fmt(d.tv*100),'#FFC83D');
+  box(2,'每月促銷',NEW?'—':`${d.done}／${d.n}`,NEW?'目標還沒公告':'項達標',d.done===d.n&&d.n?'#FF7F72':'#F3F6FB');
   box(3,'符號指數',d.symTxt,'100%＝跟同符號平均一樣','#8DB8F0');
   x.textAlign='center';x.fillStyle='#A3B3CB';x.font=F(800,34);x.fillText('製作人 · 朱韋任',W/2,1262);x.fillStyle='#A3B3CB';x.font=F(600,26);x.fillText('請不要未經同意就轉用、散布',W/2,1304);
   return c;
@@ -413,7 +429,7 @@ function fold(key,html,def){if(!html)return html;html=html.trim();if(!/^<div cla
 document.addEventListener('toggle',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.fold;if(k){FOLD[k]=e.target.open;store.set('fold',JSON.stringify(FOLD))}},true);
 function viewMe(){
   if(!me)return `<div class="card"><p class="empty">先在上面選你的名字，這頁就會列出你下一班要賣多少、哪些獎勵快拿到了。</p></div>`;
-  return (NX?`<button type="button" class="nxb" data-nx="1"><b>${NX.m} 月活動更新了</b><span>折扣、百元券、酒類獎金</span></button>`:'')+ticket(me)+nearCard(me)+monthCard(me)+fold('cal2',idealCard(me),true)+fold('sym2',symCard(me),false)+`<button type="button" class="btn wide" data-shot>產生我的戰報圖</button>`;
+  return (NX&&!NEW?`<button type="button" class="nxb" data-nx="1"><b>${NX.m} 月活動更新了</b><span>折扣、百元券、酒類獎金</span></button>`:'')+ticket(me)+nearCard(me)+monthCard(me)+fold('cal2',idealCard(me),true)+fold('sym2',symCard(me),false)+`<button type="button" class="btn wide" data-shot>產生我的戰報圖</button>`;
 }
 
 /* ================= 每月促銷 ================= */
@@ -559,22 +575,22 @@ function viewSales(){
   const cur=p=>{if(k==='total')return totNow(p.name);const I=SC?idealOf(p.name):null;return I?{a:I.actual,upto:I.upto}:nonAt(p.name)};
   const U=Math.max(D,...salesPeople.map(p=>cur(p).upto)),pjU=a=>a/U*monthDays;
   const tot=salesPeople.reduce((s,p)=>s+cur(p).a,0),tgt=salesTargets[1][k]+salesTargets[2][k];
-  const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+cur(p).a,0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${fmt(a)}／${fmt(t)}</span><span class="sm">${gapEl(a,t)}，月底約 ${pct(pjU(a),t)}（估計）</span>${stepRow(a,t)}${bar(a,t,true,pjU(a))}</div><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div>`}).join('');
+  const grp=[1,2].map(g=>{const a=salesPeople.filter(p=>p.group===g).reduce((s,p)=>s+cur(p).a,0),t=salesTargets[g][k];return `<div class="row"><div class="l"><b>${GN[g]}（${STORE[g]}）</b><span class="sm">${!t?`平均每人 ${fmt(a/(salesPeople.filter(p=>p.group===g&&cur(p).a>0).length||1))}（有業績的人）`:`${fmt(a)}／${fmt(t)}`}</span>${!t?`</div><b class="num">${fmt(a)}</b></div>`:`<span class="sm">${gapEl(a,t)}，月底約 ${pct(pjU(a),t)}（估計）</span>${stepRow(a,t)}${bar(a,t,true,pjU(a))}</div><b class="num ${a>=t?'okc':'bad'}">${pct(a,t)}</b></div>`}`}).join('');
   const nonI=k==='non'&&SC;
   // 非菸模式：實績統一用理想計算的同一截止日（累計表＋日報），避免兩個數字日期不同
   const rows=salesPeople.filter(p=>inGroup(p.group)).map(p=>{const I=nonI?idealOf(p.name):null;const c=cur(p),v=c.a,upto=c.upto;return {name:p.name,group:p.group,v,t:p[tk],id:I?I.idealNow:null,est:I&&I.est,pj:I&&I.idealNow?v/I.idealNow*I.T:projDuty(p.name,v,upto,c.base)}}).sort((a,b)=>{if(!nonI)return b.v-a.v;const r=x=>x.id?x.v/x.id:-1;return r(b)-r(a)||b.v-a.v});
   const asOf=nonI?Math.max(...rows.map(r=>0),0):0;
   const ex=rows.find(r=>r.name===me);
   {const up=nonI?Math.max(D,...rows.map(r=>{const I=idealOf(r.name);return I?I.upto:0})):U,sv=rows.reduce((a,r)=>a+r.v,0);
-  RANK={fn:`${M}月累計_${WD()}`,title:`${M} 月${WD()}累計排名`,sub:`${gLab()}・到 ${M}/${up}・合計 ${fmt(sv)}`,vh:'已賣',sh:nonI?'今天該到':'整月完成',rows:rows.filter(r=>r.v>0).map(r=>{const q=nonI?(r.id?r.v/r.id:null):(r.t?r.v/r.t:null);return {n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:nonI?(q||0):r.v,t:fmt(r.v),s:q==null?'—':(q*100).toFixed(0)+'%',c:q==null?'#7F91AD':q>=1?'#FF7F72':'#5FDBA7'}}),foot:nonI?'依「今天該到」排序：已賣÷照站位算到今天應該賣到的金額':'整月完成＝已賣÷整月目標'}}
+  RANK={fn:`${M}月累計_${WD()}`,title:`${M} 月${WD()}累計排名`,sub:`${gLab()}・到 ${M}/${up}・合計 ${fmt(sv)}`,vh:'已賣',sh:!tgt?'':nonI?'今天該到':'整月完成',rows:rows.filter(r=>r.v>0).map(r=>{const q=nonI?(r.id?r.v/r.id:null):(r.t?r.v/r.t:null);return {n:nmOf(r.name),g:r.group,k:groupPref.v==='all'?GN[r.group]:'',v:nonI&&tgt?(q||0):r.v,t:fmt(r.v),s:!tgt?'':q==null?'—':(q*100).toFixed(0)+'%',c:q==null?'#7F91AD':q>=1?'#FF7F72':'#5FDBA7'}}),foot:!tgt?'':nonI?'依「今天該到」排序：已賣÷照站位算到今天應該賣到的金額':'整月完成＝已賣÷整月目標'}}
   const legend=how('每一欄是什麼意思',`<b>整月完成</b>：整個月的目標已經賣了幾成。下面小字是照班表推估月底大概到幾成，休假不算。${nonI?`<br><b>今天該到</b>：照排到的符號，到今天應該賣到的錢賣到了沒。100% 以上就是賣得比該賣的多，下面小字是多賣或少賣幾元。${asOf||''}`:''}`);
   return `${segM}${cal}
-  <div class="card"><h2>兩組合計<small>到 ${M}/${U}・目標 ${fmt(tgt)}</small></h2>${kpis([{l:'累計',v:fmt(tot)},{l:'達成率',v:pct(tot,tgt),c:tot>=tgt?'ok':''},{l:'月底預估',v:pct(pjU(tot),tgt),c:pjU(tot)>=tgt?'ok':'bad'}])}${bar(tot,tgt,true,pjU(tot))}${grp}</div>
+  <div class="card"><h2>兩組合計<small>到 ${M}/${U}・${tgt?`目標 ${fmt(tgt)}`:`${M} 月目標還沒公告`}</small></h2>${!tgt?kpis([{l:'累計',v:fmt(tot)},{l:'有業績',v:salesPeople.filter(p=>cur(p).a>0).length+' 人'}])+grp:kpis([{l:'累計',v:fmt(tot)},{l:'達成率',v:pct(tot,tgt),c:tot>=tgt?'ok':''},{l:'月底預估',v:pct(pjU(tot),tgt),c:pjU(tot)>=tgt?'ok':'bad'}])}${!tgt?'':bar(tot,tgt,true,pjU(tot))+grp}</div>
   <div class="card"><h2>排名</h2>${groupBtns()}${rankTable(rows,[
-    {h:'已賣',f:r=>`<b>${fmt(r.v)}</b><span class="sm">目標 ${fmt(r.t)}</span>`},
-    {h:'整月完成',f:r=>`<b class="${r.v>=r.t?'okc':'bad'}">${pct(r.v,r.t)}</b><span class="sm ${r.pj>=r.t?'okc':'bad'}">月底估 ${pct(r.pj,r.t)}</span>`},
-    ...(nonI?[{h:'今天該到',f:r=>!r.id?'<span class="sm">至今沒排站位</span>':`<b class="${r.v>=r.id?'okc':'bad'}">${pct(r.v,r.id)}</b><span class="sm">${r.v>=r.id?'多 ':'少 '}${fmt(Math.abs(r.v-r.id))}</span>`}]:[])])}
-  ${RBTN}${legend}</div>`;
+    {h:'已賣',f:r=>`<b>${fmt(r.v)}</b>${r.t?`<span class="sm">目標 ${fmt(r.t)}</span>`:''}`},
+    ...(!tgt?[]:[{h:'整月完成',f:r=>`<b class="${r.v>=r.t?'okc':'bad'}">${pct(r.v,r.t)}</b><span class="sm ${r.pj>=r.t?'okc':'bad'}">月底估 ${pct(r.pj,r.t)}</span>`}]),
+    ...(nonI&&tgt?[{h:'今天該到',f:r=>!r.id?'<span class="sm">至今沒排站位</span>':`<b class="${r.v>=r.id?'okc':'bad'}">${pct(r.v,r.id)}</b><span class="sm">${r.v>=r.id?'多 ':'少 '}${fmt(Math.abs(r.v-r.id))}</span>`}]:[])])}
+  ${RBTN}${tgt?legend:''}</div>`;
 }
 
 /* ================= 經營王 ================= */
@@ -694,7 +710,7 @@ function viewPeriod(){
   <div class="c3"><select class="full" data-sel="grp" aria-label="組別">${[['all','兩組'],['1','一組'],['2','二組']].map(([v,l])=>`<option value="${v}"${groupPref.v===v?' selected':''}>${l}</option>`).join('')}</select><select class="full" data-sel="sort" aria-label="排序">${[['non','金額高到低'],...(isTot()?[]:[['rt','達成率']]),...(hasPrev?[['delta','進步最多']]:[]),['name','照姓名']].map(([v,l])=>`<option value="${v}"${cfg.sort===v?' selected':''}>${l}</option>`).join('')}</select><input type="search" id="dq" placeholder="搜尋姓名" aria-label="搜尋姓名"></div>
   ${(()=>{const at=me?rows.findIndex(r=>r.name===me):-1;return at>=0?`<p class="myrk">你第 <b>${at+1}</b> 名，共 ${rows.length} 人</p>`:''})()}
   <table class="dtab"><tbody>${rows.map((r,i)=>{const dl=r.non-(prev[r.name]||0),sub=[];if(cfg.det&&r.ch!=null){if(isTot())sub.push(`菸 ${fmt(r.non-r.ch-r.lq)}`);sub.push(`酒 ${fmt(r.lq)}`,`巧 ${fmt(r.ch)}`)}
-    return `<tr data-dw="${esc(r.name)}" class="${r.name===me?'me':''} ${r.non?'':'zero'} ${dayWho===r.name?'open':''}"><td class="rk ${i<3&&cfg.sort==='non'&&r.non?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${cfg.code?`<span class="gtag">${esc(r.code)}</span>`:''}${groupPref.v==='all'?`<span class="gtag">${GN[r.group]}</span>`:''}${sub.length?`<span class="sm">${sub.map(x=>`<i>${x}</i>`).join('')}</span>`:''}</td><td class="r"><b>${fmt(r.non)}</b><span class="sm">${cfg.ideal&&!isTot()?(r.ideal?`<b class="${r.rt>=1?'okc':'bad'}">${(r.rt*100).toFixed(0)}%</b>`:/^L9/.test(r.code)?'L9 不計':/^(休|本|國)/.test(r.code)?'休假':'沒有理想'):''}${cfg.delta&&hasPrev?`${isTot()?'':'　'}<b class="${dl>=0?'okc':'bad'}">${dl>=0?'+':'−'}${fmt(Math.abs(dl))}</b>`:''}</span></td></tr>`}).join('')}</tbody></table>
+    return `<tr data-dw="${esc(r.name)}" class="${r.name===me?'me':''} ${r.non?'':'zero'} ${dayWho===r.name?'open':''}"><td class="rk ${i<3&&cfg.sort==='non'&&r.non?'top':''}">${i+1}</td><td><span class="nm">${esc(ALIAS[r.name]||r.name)}</span>${cfg.code?`<span class="gtag">${esc(r.code)}</span>`:''}${groupPref.v==='all'?`<span class="gtag">${GN[r.group]}</span>`:''}${sub.length?`<span class="sm">${sub.map(x=>`<i>${x}</i>`).join('')}</span>`:''}</td><td class="r"><b>${fmt(r.non)}</b><span class="sm">${cfg.ideal&&!isTot()?(r.ideal?`<b class="${r.rt>=1?'okc':'bad'}">${(r.rt*100).toFixed(0)}%</b>`:/^L9/.test(r.code)?'L9 不計':/^(休|本|國)/.test(r.code)?'休假':NEW?'':'沒有理想'):''}${cfg.delta&&hasPrev?`${isTot()?'':'　'}<b class="${dl>=0?'okc':'bad'}">${dl>=0?'+':'−'}${fmt(Math.abs(dl))}</b>`:''}</span></td></tr>`}).join('')}</tbody></table>
   <div class="rbtn"><button type="button" class="btn" data-rimg>分享排名圖</button><button type="button" class="btn" data-copy>複製排名文字</button></div>
   <details class="how cfg"><summary>要顯示哪些欄位</summary><div class="seg">${[['code',single?'符號':'上班數'],['det',isTot()?'菸、酒、巧克力明細':'酒、巧克力明細'],...(isTot()?[]:[['ideal','理想和達成率']]),['delta','跟前面比']].map(([k,l])=>`<button type="button" data-cfg="${k}" aria-pressed="${!!cfg[k]}">${l}</button>`).join('')}</div></details>
   ${how('推算的日子怎麼來的',`沒有日報的日子，用後一張累計表減前一張，再減掉中間有日報的天數。連續缺兩天時照班表分：只有一天上班就全算那天，兩天都上班才照符號拆開（估計）。前後兩天都有累計表時，日報跟累計差不一樣的人會改用累計差，那天就不列酒、巧克力明細。${isTot()?'':'日報的非菸只含巧克力＋酒。'}`)}</div>`;
@@ -715,7 +731,7 @@ function viewCmp(){
   const L=lastDay(),mx=Math.max(1,...series.flatMap(s=>s.pts.map(x=>x[1])))*1.08,W=340,H=150,P={l:40,r:8,t:10,b:20};
   const X=d=>P.l+(d-1)/Math.max(1,L-1)*(W-P.l-P.r),Yv=v=>H-P.b-v/mx*(H-P.t-P.b);
   const svgc=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${[0,.5,1].map(f=>{const v=mx*f/1.08;return `<line x1="${P.l}" x2="${W-P.r}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#2B3D5A"/><text x="${P.l-4}" y="${Yv(v)+3}" text-anchor="end" font-size="9" fill="#A3B3CB">${(v/1e4).toFixed(0)}萬</text>`}).join('')}${[1,Math.round(L/2),L].map(d=>`<text x="${X(d)}" y="${H-5}" text-anchor="${d===L?'end':d===1?'start':'middle'}" font-size="9" fill="#A3B3CB">${M}/${d}</text>`).join('')}${series.map(s=>`<path d="${s.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Yv(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${s.c}" stroke-width="2.5"/>`).join('')}</svg>`;
-  const kp=ppl.map(p=>{const a=p.I?p.I.actual:(p.s?nonAt(p.n).a:0),t=p.s?p.s.nonTarget:0;return `<div class="ck" style="--c:${p.c}"><b>${esc(ALIAS[p.n]||p.n)}</b><span>已賣 ${fmt(a)}</span><span>整月完成 <em class="${a>=t?'okc':'bad'}">${pct(a,t)}</em></span>${p.I?`<span>今天該到 <em class="${a>=p.I.idealNow?'okc':'bad'}">${pct(a,p.I.idealNow)}</em></span>`:''}</div>`}).join('');
+  const kp=ppl.map(p=>{const a=p.I?p.I.actual:(p.s?nonAt(p.n).a:0),t=p.s?p.s.nonTarget:0;return `<div class="ck" style="--c:${p.c}"><b>${esc(ALIAS[p.n]||p.n)}</b><span>已賣 ${fmt(a)}</span>${t?`<span>整月完成 <em class="${a>=t?'okc':'bad'}">${pct(a,t)}</em></span>`:''}${p.I&&t?`<span>今天該到 <em class="${a>=p.I.idealNow?'okc':'bad'}">${pct(a,p.I.idealNow)}</em></span>`:''}</div>`}).join('');
   const tbl=`<table class="ctab"><thead><tr><th>日期</th>${ppl.map(p=>`<th class="r" style="color:${p.c}">${esc(ALIAS[p.n]||p.n)}</th>`).join('')}</tr></thead><tbody>${[...us].reverse().map(u=>`<tr><td>${labOf(u.from,u.to)}${u.kind==='snap'?'<span class="sm">推算</span>':''}</td>${ppl.map(p=>{const v=unitVals(u)[p.n].non;let id=0;const cs=[];for(let d=u.from;d<=u.to;d++){const x=p.I&&p.I.days[d-1];if(x){id+=x.ideal||0;cs.push(x.code||'休')}}const best=Math.max(...ppl.map(q=>unitVals(u)[q.n].non));return `<td class="r"><span class="sm">${esc(cs.join('／'))}</span><b class="${v&&v===best&&ppl.length>1?'win':''}">${fmt(v)}</b>${id?`<span class="sm ${v>=id?'okc':'bad'}" style="display:block">${(v/id*100).toFixed(0)}%</span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;
   return `<div class="card"><h2>每人比較<small>選 2～3 人</small></h2><div class="c3">${opt(0)}${opt(1)}${opt(2)}</div></div>
   <div class="card"><div class="cks">${kp}</div>${svgc}<div class="lg">${ppl.map(p=>`<span style="--c:${p.c}">${esc(ALIAS[p.n]||p.n)}</span>`).join('')}<span>累計非菸走勢（累計表日用真實值）</span></div></div>
@@ -727,7 +743,7 @@ if(tab==='promo'||tab==='bonus')tab='goal';
 function subBar(key,cur,items){return `<div class="sub">${items.map(([v,l])=>`<button data-${key}="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`}
 function viewSalesWrap(){return subBar('ssub',salesSub,[['perf','業績排名'],['cmp','兩三人比較'],['sym','各符號平均']])+(salesSub==='sym'?viewSym():salesSub==='cmp'?viewCmp():viewSales())}
 /* ================= 換月：業績還沒進來前，先放新月份的促銷、百元券、酒類獎金（全部即時讀圖鑑和活動速查頁） ================= */
-const NX=(()=>{const t=shiftDay();let y=Y,m=M+1;if(m>12){m=1;y++}return t.y*12+t.m>Y*12+M?{y,m,st:0,d:{}}:null})();
+const NX=(()=>{const t=shiftDay();let y=Y,m=M+1;if(m>12){m=1;y++}return NEW?{y:Y,m:M,st:0,d:{}}:VM?null:t.y*12+t.m>Y*12+M?{y,m,st:0,d:{}}:null})();
 let nxOn=!!NX,nxKind='wine';
 const cutJson=(h,k)=>{let i=h.indexOf(k);if(i<0)return null;i=h.indexOf('{',i+k.length-1);let j=i,d=0,s=0;for(;j<h.length;j++){const c=h[j];if(s){if(c==='\\')j++;else if(c==='"')s=0}else if(c==='"')s=1;else if(c==='{'||c==='[')d++;else if((c==='}'||c===']')&&!--d)break}try{return JSON.parse(h.slice(i,j+1))}catch(e){return null}};
 function loadNext(){if(!NX||NX.st)return;NX.st=1;const {y,m,d}=NX,mon=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'][m-1],tx=u=>fetch(u,{cache:'no-cache'}).then(r=>r.ok?r.text():'').catch(()=>''),tag=(h,id)=>{const x=h.match(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)</'+'script>'));try{return x?JSON.parse(x[1]):null}catch(e){return null}},ym=new RegExp(y+'/'+m+'(?!\\d)');
@@ -762,7 +778,7 @@ function nxWine(){
   <div class="card"><h2>賣一瓶就有獎<small>${single.length} 款，點了開商品卡</small></h2>${single.sort((x,y)=>/GF 30Y/.test(y[1])-/GF 30Y/.test(x[1])).map(one).join('')}</div>`;
 }
 function viewGoal(){
-  if(NX){loadNext();const sw=`<div class="seg">${[[1,`${NX.m} 月活動`],[0,`${M} 月結算`]].map(([v,l])=>`<button type="button" data-nx="${v}" aria-pressed="${+nxOn===v}">${l}</button>`).join('')}</div>`;
+  if(NX){loadNext();const sw=NEW?'':`<div class="seg">${[[1,`${NX.m} 月活動`],[0,`${M} 月結算`]].map(([v,l])=>`<button type="button" data-nx="${v}" aria-pressed="${+nxOn===v}">${l}</button>`).join('')}</div>`;
     if(nxOn){if(!['promo','push','wk'].includes(goalSub))goalSub='promo';return sw+subBar('gs',goalSub,[['promo','每月促銷'],['push','百元券'],['wk','酒類獎金']])+(NX.st<2?'<p class="empty">讀取中…</p>':{promo:nxPromo,push:nxPush,wk:nxWine}[goalSub]())}
     return sw+goalBody()}
   return goalBody();
@@ -772,7 +788,9 @@ function goalBody(){
   if(!items.some(([v])=>v===goalSub))goalSub='promo';
   return subBar('gs',goalSub,items)+{promo:viewPromo,push:viewPush,wk:viewWhisky,dewars:viewDewars,king:viewKing}[goalSub]();
 }
-const openGoal=(s,keep)=>{if(!keep)nxOn=false;tab='goal';goalSub=s;store.set('tab',tab);store.set('gs',s)};
+const openGoal=(s,keep)=>{if(!keep)nxOn=NEW;tab='goal';goalSub=s;store.set('tab',tab);store.set('gs',s)};
+/* 月份切換：現在這個月／已結算的上個月（選擇只記在這次開啟） */
+const monSw=()=>{const o=window.OLDM||'';if(!o||(!VM&&rep.through.slice(0,7)===o))return '';const mm=s=>Number(s.slice(5));return `<div class="seg">${[['',`${mm(VM?window.CURM:rep.through.slice(0,7))} 月`],[o,`${mm(o)} 月結算`]].map(([v,l])=>`<button type="button" data-vm="${v}" aria-pressed="${VM===v}">${l}</button>`).join('')}</div>`};
 const VIEWS={me:viewMe,sales:viewSalesWrap,goal:viewGoal};
 const who=$('#who');
 function render(){
@@ -780,7 +798,7 @@ function render(){
   if(!VIEWS[tab]||!TABS_ON.some(([k])=>k===tab))tab='me';
   document.querySelector('.who').hidden=tab!=='me';
   $('#dock').style.setProperty('--n',TABS_ON.length);$('#dock').innerHTML=TABS_ON.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}">${svg(k==='goal'?'promo':k)}${l}</button>`).join('');
-  $('#view').innerHTML=VIEWS[tab]();
+  $('#view').innerHTML=monSw()+VIEWS[tab]();
   document.querySelectorAll('.cmpsel').forEach(el=>el.onchange=()=>{const i=Number(el.dataset.ci);cmpSel[i]=el.value;cmpSel=cmpSel.filter((v,j)=>v||j<i);store.set('cmp',JSON.stringify(cmpSel.filter(Boolean)));render()});
   document.querySelectorAll('[data-sel]').forEach(el=>el.onchange=()=>{if(el.dataset.sel==='grp'){groupPref.v=el.value;store.set('grp',el.value)}else{cfg.sort=el.value;saveCfg()}render()});
   who.style.width=(who.selectedOptions[0]?who.selectedOptions[0].text.length*26+34:200)+'px';
@@ -813,6 +831,7 @@ document.addEventListener('click',e=>{
   if('expand' in d){b.parentNode.querySelectorAll('.xh').forEach(x=>x.classList.remove('xh'));b.remove();return}
   if(d.go!=null&&'go' in d){openGoal('push');pushIdx=d.go;render();window.scrollTo(0,0);return}
   if(d.nx!=null){nxOn=d.nx==='1';openGoal(goalSub,1);render();window.scrollTo(0,0);return}
+  if('vm' in d){if(d.vm!==VM){try{sessionStorage.setItem('vm',d.vm)}catch(e){}location.reload()}return}
   if(d.nk){nxKind=d.nk;render();return}
   if(d.gs){openGoal(d.gs,tab==='goal');promoCol=0;promoKind='owe';wineIdx=null;pushIdx='all';render();window.scrollTo(0,0);return}
   if('rimg' in d){if(RANK&&RANK.rows.length)showCanvas(makeRank(RANK),`排名_${RANK.fn}.png`.replace(/[\/\s]/g,'-'),'排名圖');return}
@@ -845,7 +864,7 @@ who.onchange=()=>{me=who.value;store.set('me',me);render()};
 $('#title').textContent=`${M} 月戰報`;
 document.title=`${M}月 · 夜一二組個人達成戰報`;
 const _dk=Object.keys(window.DAILY||{}).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort(),_dl=_dk.length?Number(_dk[_dk.length-1].slice(8)):0,_st=(window.SNAPS||[]).map(x=>x.through).filter(k=>k.slice(0,7)===rep.through.slice(0,7)).sort().pop()||'',_left=Math.max(0,monthDays-todayD()+1);
-$('#meta').innerHTML=`<summary>資料到 ${M}/${Math.max(_dl,Number(_st.slice(8))||0,D)}</summary><div><p><span>累計表</span><b>${_st?md(_st):'—'}</b></p><p><span>每日業績</span><b>${_dl?`${M}/${_dl}`:'—'}</b></p><p><span>促銷和百元券</span><b>${md(rep.through)}</b></p>${WINE?`<p><span>酒類獎金</span><b>${md(WINE.to)}</b></p>`:''}<p><span>到月底</span><b>${_left>0?`${_left} 天（含今天）`:'本月結算'}</b></p><p><span>來源</span><b>${window.SYNC&&SYNC.live?'即時讀原站':'備份資料'}</b></p></div>`;
+$('#meta').innerHTML=`<summary>資料到 ${M}/${Math.max(_dl,Number(_st.slice(8))||0,D)}</summary><div><p><span>累計表</span><b>${_st?md(_st):'—'}</b></p><p><span>每日業績</span><b>${_dl?`${M}/${_dl}`:'—'}</b></p><p><span>促銷和百元券</span><b>${NEW?'還沒有':md(rep.through)}</b></p>${WINE?`<p><span>酒類獎金</span><b>${md(WINE.to)}</b></p>`:''}<p><span>到月底</span><b>${_left>0?`${_left} 天（含今天）`:'本月結算'}</b></p><p><span>來源</span><b>${NEW?'日報和點名表':VM?'結算資料':window.SYNC&&SYNC.live?'即時讀原站':'備份資料'}</b></p></div>`;
 document.addEventListener('click',e=>{const f=$('#meta');if(f.open&&!f.contains(e.target))f.open=false});
 $('#foot').innerHTML=`營三部二期入境夜班　一組 2140、二組 2153<br>資料來源：<a href="${window.SYNC?esc(SYNC.source):'#'}" target="_blank" rel="noopener">原始戰報站</a>`;
 render();

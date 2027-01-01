@@ -155,8 +155,8 @@ window.addEventListener('load',chk);document.addEventListener('visibilitychange'
 </script>
 <script src="wiki-map.js?v=5"></script>
 <script src="liquor-items.js?v=3"></script>
-<script src="snap.js?v=16"></script>
-<script src="daily.js?v=23"></script>
+<script src="snap.js?v=17"></script>
+<script src="daily.js?v=24"></script>
 <script src="whisky.js?v=b0ac8eac"></script>
 <script>
 /* 資料直接讀原站（script 不受跨網域限制）；原站讀不到時改用 data/ 備份 */
@@ -165,9 +165,14 @@ var SRC='https://october-competition-1021.proudvine2.chatgpt.site/';
 var FILES=['data.js','rewards-data.js','sales-data.js','sales-targets.js','king-data.js','dewars-data.js'];
 var t=Math.floor(Date.now()/6e5);
 function load(base,i,done,fail){if(i>=FILES.length)return done();var s=document.createElement('script');s.src=base+FILES[i]+(base===SRC?'?t='+t:'');s.onload=function(){load(base,i+1,done,fail)};s.onerror=fail;document.body.appendChild(s)}
+/* 月份：OLDM＝已結算可以回頭看的月份（存檔 arcYYYYMM.js）；NEWM＝日報已經有、原站還沒有的新月份 */
+var OLDM=window.OLDM='2026-12',LS=function(k,v){try{return v==null?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}},VM='';
+try{VM=sessionStorage.getItem('vm')||''}catch(e){}if(VM!==OLDM)VM='';window.VM=VM;
+var LM=Object.keys(window.DAILY||{}).concat((window.SNAPS||[]).map(function(s){return s.through})).sort().pop()||'';LM=LM.slice(0,7);
 function app(live){window.SYNC={live:live,source:SRC};
+ var sm=data.report.through.slice(0,7);if(!VM){LS('srcM',sm);window.NEWM=LM>sm?LM:''}window.CURM=LM>sm?LM:(LS('srcM')>sm?LS('srcM'):sm);
  /* 讀點名網頁班表（同網域）：R1/R2/RUNFIX/MONTH/YEAR */
- (function(){var th=(typeof data!=='undefined'&&data.report&&data.report.through)||'',ym=th.slice(0,4)+th.slice(5,7);
+ (function(){var th=window.NEWM||(typeof data!=='undefined'&&data.report&&data.report.through)||'',ym=th.slice(0,4)+th.slice(5,7);
   /* 先讀該月存檔（rollcall_YYYYMM.html，換月後點名頁會把上個月存成這個），沒有才讀目前的點名頁 */
   return fetch('/rollcall/rollcall_'+ym+'.html?t='+t,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).catch(function(){return fetch('/rollcall/rollcall.html?t='+t,{cache:'no-store'}).then(function(r){return r.text()})});
  })().then(function(h){
@@ -175,11 +180,12 @@ function app(live){window.SYNC={live:live,source:SRC};
   /* 假別一律只顯示「休假」 */
   var LVX=/^(本|國|A$|事|病|喪|無薪|特|加補|補|休)/,nz=function(R){return R&&R.map(function(p){return [p[0],p[1],String(p[2]).split(',').map(function(x){return LVX.test(x.trim())?'休假':x}).join(',')]})};
   window.SCHED={R1:nz(g(/const R1=(\[[\s\S]*?\n\]);/)),R2:nz(g(/const R2=(\[[\s\S]*?\n\]);/)),RUNFIX:g(/var RUNFIX=(\{.*?\});/)||{},MONTH:g(/MONTH=(\d+)/),YEAR:g(/YEAR=(\d+)/)};
- }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=58';document.body.appendChild(s)});
+ }).catch(function(){window.SCHED=null}).then(function(){var s=document.createElement('script');s.src='app.js?v=59';document.body.appendChild(s)});
 }
 /* 酒類獎金實績：沒有這個檔也不影響其他頁 */
 function wine(cb){var s=document.createElement('script');s.src=SRC+'wine-activity-data.js?t='+t;s.onload=s.onerror=cb;document.body.appendChild(s)}
-load(SRC,0,function(){wine(function(){app(true)})},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
+if(VM&&LS('srcM')!==VM){FILES=['arc'+VM.replace('-','')+'.js'];load('',0,function(){app(false)},function(){try{sessionStorage.removeItem('vm')}catch(e){}location.reload()})}
+else load(SRC,0,function(){wine(function(){app(true)})},function(){load('data/',0,function(){app(false)},function(){document.getElementById('view').innerHTML='<p class="empty">資料讀取失敗，請稍後重新整理</p>'})});
 })();
 </script>
 </body>
