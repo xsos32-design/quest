@@ -538,13 +538,13 @@ function viewPush(){
     const its=campaigns.map((c,i)=>({c,i,r:mr&&mr.find(x=>x.i===i)}));if(mr)its.sort((a,b)=>a.r.gap/a.r.t-b.r.gap/b.r.t);
     const mv=mr?mr.reduce((s,r)=>s+r.v,0):0,pj=mr?mr.reduce((s,r)=>s+r.pj,0):0;
     return `<div class="card"><h2>${mr?`我拿到 ${mv} 張`:'百元券活動'}<small>${mr?`${fmt(mv*100)} 元，月底約 ${pj} 張`:'到「我的」選名字可看自己進度'}</small></h2>
-    ${its.map(({c,i,r})=>`${goalBox({attr:`data-pi="${i}"`,name:c.short||c.name,tag:r?`再 ${r.gap} 個`:'',v:r?r.r:0,t:c.threshold,l:`每 ${c.threshold} 個拿 1 張 100 元券，可混搭`,r:r?`賣 ${r.qty} 個，拿 ${r.v} 張`:'',tiles:thumbs(c)})}`).join('')}
+    ${its.map(({c,i,r})=>`${goalBox({attr:`data-pi="${i}"`,name:c.short||c.name,tag:r?`再 ${r.gap} 個`:'',v:r?r.r:0,t:c.threshold,l:`每 ${c.threshold} 個拿 1 張 100 元券`,r:r?`賣 ${r.qty} 個，拿 ${r.v} 張`:'',tiles:thumbs(c)})}`).join('')}
     ${mr?comboBlock(mr):''}
-    ${how('活動規則',`${M}/1 到 ${M}/${monthDays}，同一個活動裡的巧克力可以混搭一起算，不同活動分開累積，每達門檻得 7-ELEVEN 100 元禮券，沒有上限。這裡是試算，實際依公司公告。資料到 ${md(PUSH_TH)}。`)}</div>${rank([{h:'賣出',f:r=>fmt(r.qty)+' 個'},{h:'百元券',f:r=>`<b>${r.v}</b> 張`}])}`;
+    ${how('活動規則',`${M}/1 到 ${M}/${monthDays}，每個活動分開累積，每達門檻得 7-ELEVEN 100 元禮券，沒有上限。這裡是試算，實際依公司公告。資料到 ${md(PUSH_TH)}。`)}</div>${rank([{h:'賣出',f:r=>fmt(r.qty)+' 個'},{h:'百元券',f:r=>`<b>${r.v}</b> 張`}])}`;
   }
   const r=mr&&mr.find(x=>x.i===Number(pushIdx));
   return `<button type="button" class="back" data-pi="all">‹ 全部百元券活動</button><div class="card"><h2>${esc(c.name)}<small class="need">${r?`再 ${r.gap} 個`:''}</small></h2>
-  ${r?`<span class="pb2"><i style="width:${clamp(r.r/r.t*100)}%"></i></span>`:''}<div class="pm"><span>每 ${c.threshold} 個拿 1 張 100 元券，可混搭</span><span>${r?`賣 ${r.qty} 個，拿 ${r.v} 張`:''}</span></div>
+  ${r?`<span class="pb2"><i style="width:${clamp(r.r/r.t*100)}%"></i></span>`:''}<div class="pm"><span>每 ${c.threshold} 個拿 1 張 100 元券</span><span>${r?`賣 ${r.qty} 個，拿 ${r.v} 張`:''}</span></div>
   ${thumbs(c)}<details class="how"><summary>算在內的品號（${c.products.length}）</summary><div>${c.products.map(x=>`${x.code} ${esc(x.name)}${x.sold?'':'（還沒人賣出）'}`).join('<br>')}</div></details></div>
   ${rank([{h:'賣出',f:r=>fmt(r.qty)+' 個'},{h:'百元券',f:r=>`<b>${r.v}</b> 張`},{h:'下一張',f:r=>`<span class="${r.gap<=2?'yl':''}">差 ${r.gap}</span>`}])}`;
 }
@@ -749,8 +749,8 @@ function nxPromo(){
 function nxPush(){
   const L=NX.d.push;if(!L||!L.length)return `<p class="empty">${NX.m} 月的百元券活動還沒公告</p>`;
   const rows=L.map(p=>{const t=Number((p.rule.match(/每銷售 (\d+)/)||[])[1])||0,nm=p.brand+(/混搭$/.test(p.brand)?'':'');return {t,nm,p,c:{short:p.brand,products:p.items.map(i=>({code:i[0],name:i[1]}))},gap:t}});
-  return `<div class="card"><h2>${NX.m} 月百元券活動<small>${NX.m}/1 起重新累積，${L.length} 檔</small></h2>${rows.map(r=>`<div class="camp"><div class="pi"><span class="pbody"><span class="pn"><b>${esc(r.nm)}</b><em class="need">每 ${r.t} 盒拿 1 張</em></span><span class="pm"><span>${esc(r.p.scope.replace(/ ranges/,' 系列').replace('Gold','金裝').replace('Souvenir','台灣紀念').replace('Biscuit','餅乾').replace('Naps','薄片').replace('Wafer','威化').replace('全系列／全品牌','全系列').replace(/，五個品牌.*$/,''))}</span></span><span class="pm"><span>這 ${r.p.items.length} 款可以混搭一起算，沒有上限</span></span></span></div>${tiles(r.p.items.map(i=>nxChoc(String(i[0]).slice(0,12),i[1])),48)}</div>`).join('')}${comboBlock(rows)}
-  ${how('活動規則',`${NX.m}/1 到 ${NX.m}/${new Date(NX.y,NX.m,0).getDate()}，同一個活動裡的巧克力可以混搭一起算，不同活動分開累積，每達門檻得 7-ELEVEN 100 元禮券。個人賣了幾盒，要等 ${NX.m} 月戰報資料進來才會顯示。`)}</div>`;
+  return `<div class="card"><h2>${NX.m} 月百元券活動<small>${NX.m}/1 起重新累積，${L.length} 檔</small></h2>${rows.map(r=>`<div class="camp"><div class="pi"><span class="pbody"><span class="pn"><b>${esc(r.nm)}</b><em class="need">每 ${r.t} 盒拿 1 張</em></span><span class="pm"><span>${esc(r.p.scope.replace(/ ranges/,' 系列').replace('Gold','金裝').replace('Souvenir','台灣紀念').replace('Biscuit','餅乾').replace('Naps','薄片').replace('Wafer','威化').replace('全系列／全品牌','全系列').replace(/，五個品牌.*$/,''))}</span></span><span class="pm"><span>${/品牌、品項|五品牌/.test(r.p.rule+r.p.brand)?`五個品牌可以跨品牌混搭，${r.p.items.length} 款任選湊 ${r.t} 盒就算`:/可混搭/.test(r.p.rule)?`這 ${r.p.items.length} 款可以混搭`:`${r.p.items.length} 款，公告沒寫能不能混搭`}，沒有上限</span></span></span></div>${tiles(r.p.items.map(i=>nxChoc(String(i[0]).slice(0,12),i[1])),48)}</div>`).join('')}${comboBlock(rows)}
+  ${how('活動規則',`${NX.m}/1 到 ${NX.m}/${new Date(NX.y,NX.m,0).getDate()}，每個活動分開累積，每達門檻得 7-ELEVEN 100 元禮券。Anthon Berg、Belgian、Hershey's、Mars、Mondelez 是同一個活動，可以跨品牌混搭。個人賣了幾盒，要等 ${NX.m} 月戰報資料進來才會顯示。`)}</div>`;
 }
 function nxWine(){
   const R=NX.d.rw;if(!R||!R.length)return `<p class="empty">${NX.m} 月的酒類獎金還沒公告</p>`;
